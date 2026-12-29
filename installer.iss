@@ -1,7 +1,7 @@
 [Setup]
 AppId={{E6887F2D-A96C-4BAC-BCFD-4DB8190AFD30}
 AppName=PyReader
-AppVersion=4.2.0
+AppVersion=4.2.1
 AppPublisher=PyReader
 AppPublisherURL=https://github.com/davutozdemirr/PyReader
 DefaultDirName={localappdata}\Programs\PyReader
@@ -12,7 +12,7 @@ MinVersion=10.0
 UninstallDisplayIcon={app}\PyReader.exe
 SetupIconFile=client\art\PyReader.ico
 OutputDir=dist
-OutputBaseFilename=PyReader-Setup-4.2.0-x64
+OutputBaseFilename=PyReader-Setup-4.2.1-x64
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes

@@ -66,7 +66,7 @@ except ImportError as exc:  # pragma: no cover
 
 APP_NAME = "PyReader"
 APP_SUBTITLE = tr("Python Process and Bot Manager", "Python Süreç ve Bot Yöneticisi")
-APP_VERSION = "4.2"
+APP_VERSION = "4.2.1"
 THEME = {
     "bg_app": "#0a101c",
     "bg_panel": "#111a29",
@@ -199,7 +199,7 @@ def format_uptime(seconds: float) -> str:
     hours, rem = divmod(rem, 3600)
     minutes, secs = divmod(rem, 60)
     if days > 0:
-        return f"{days}g {hours:02d}:{minutes:02d}"
+        return f"{days}{tr('d', 'g')} {hours:02d}:{minutes:02d}"
     if hours > 0:
         return f"{hours:02d}:{minutes:02d}:{secs:02d}"
     return f"{minutes:02d}:{secs:02d}"

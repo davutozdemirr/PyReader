@@ -21,13 +21,13 @@
 
 ## Kurulum
 
-**[Windows x64 için indir](https://github.com/davutozdemirr/PyReader/releases/latest)** · Kurulum için `PyReader-Setup-4.2.0-x64.exe`, doğrudan çalıştırmak için `PyReader.exe` dosyasını seçin. Dosyalar dijital imza içermez. SHA-256 özetleri aynı sürüm sayfasındadır.
+**[Windows x64 için indir](https://github.com/davutozdemirr/PyReader/releases/latest)** · Kurulum için `PyReader-Setup-4.2.1-x64.exe`, doğrudan çalıştırmak için `PyReader.exe` dosyasını seçin. Dosyalar dijital imza içermez. SHA-256 özetleri aynı sürüm sayfasındadır.
 
 İlk kurulumda Türkçe seçebilirsiniz. Üst çubuktaki dil menüsünden de **Türkçe** veya **English** seçip uygulamayı tamamen kapatarak yeniden açabilirsiniz. Profilleriniz, grup adlarınız ve botların kendi çıktıları olduğu gibi kalır. Sistem iletişim kutuları Windows dilini kullanabilir.
 
 ### Kaynaktan çalıştırma
 
-Windows x64 üzerinde Python 3.14 ile test edildi. Hızlandırılmış oynatıcı için derleme sırasında Zig kullanılır. Proje klasöründe PowerShell açın. Aşağıdaki komutlar bağımlılıkları projeye özel bir sanal ortama kurar.
+Windows x64 üzerinde Python 3.14.5 ile test edildi. Hızlandırılmış oynatıcı için derleme sırasında Zig kullanılır. Proje klasöründe PowerShell açın. Aşağıdaki komutlar bağımlılıkları projeye özel bir sanal ortama kurar.
 
 ```powershell
 py -3.14 -m venv .venv
@@ -41,6 +41,8 @@ Kurulum betiği, `frames` klasöründeki on parçayı birleştirir ve SHA-256 ö
 Yalnızca Python ile çalıştırmak için `requirements.txt` dosyasını kullanıp `compile_player.py` yerine `.\.venv\Scripts\python.exe prepare_assets.py` çalıştırın. Bu durumda uygulama yedek oynatıcıya geçer.
 
 ### Tek dosyalık Windows uygulaması
+
+EXE için Python 3.14.5 x64 ve Tcl/Tk 8.6 kullanın.
 
 ```powershell
 .\.venv\Scripts\python.exe build.py

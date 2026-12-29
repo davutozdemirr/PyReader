@@ -56,6 +56,7 @@ tools/render_banner.py
 .github/workflows/release.yml
 README.tr.md
 tests/test_language.py
+tests/smoke_windows.py
 installer.iss
 client/language.py
 docs/media/en/pyreader.gif

@@ -16,7 +16,7 @@
 
 | Choose | How to use it |
 | --- | --- |
-| `PyReader-Setup-4.2.0-x64.exe` | Install for your Windows account with a Start menu shortcut and an optional desktop shortcut. |
+| `PyReader-Setup-4.2.1-x64.exe` | Install for your Windows account with a Start menu shortcut and an optional desktop shortcut. |
 | `PyReader.exe` | Launch directly. Settings and history still use your local Windows profile. |
 
 Both files are unsigned. Compare your download's SHA-256 hash with `SHA256SUMS.txt` on the release page.
@@ -25,7 +25,7 @@ Both files are unsigned. Compare your download's SHA-256 hash with `SHA256SUMS.t
 
 ## Run from source
 
-Tested on Windows x64 with Python 3.14. Run these commands in PowerShell from the repository root.
+Tested on Windows x64 with Python 3.14.5. Run these commands in PowerShell from the repository root.
 
 ```powershell
 py -3.14 -m venv .venv
@@ -34,7 +34,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe client\PyReader.py
 ```
 
-The build requirements include the Zig compiler. For a Python-only fallback, use `requirements.txt` and run `prepare_assets.py` instead of `compile_player.py` to assemble the ten local archive parts and verify their SHA-256 digest. To build a single Windows executable, run `.\.venv\Scripts\python.exe build.py`. The output is `dist\PyReader.exe`. Running bots still requires a Python interpreter with their dependencies.
+The build requirements include the Zig compiler. For a Python-only fallback, use `requirements.txt` and run `prepare_assets.py` instead of `compile_player.py` to assemble the ten local archive parts and verify their SHA-256 digest. To build a single Windows executable with Python 3.14.5 x64 and Tcl/Tk 8.6, run `.\.venv\Scripts\python.exe build.py`. The output is `dist\PyReader.exe`. Running bots still requires a Python interpreter with their dependencies.
 
 ## Try an offline bot
 

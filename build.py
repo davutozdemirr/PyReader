@@ -9,6 +9,10 @@ from compile_player import build
 
 if __name__ == "__main__":
     os.chdir(Path(__file__).resolve().parent)
+    import tkinter
+
+    if not Path(tkinter.Tcl().eval("info library")).is_dir():
+        raise SystemExit("This Tcl distribution cannot be bundled. Use Python 3.14.5 x64 with Tcl 8.6.")
     build(staged=True)
     run(
         [
