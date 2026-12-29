@@ -1,27 +1,31 @@
 <p align="center">
-  <img src="docs/media/pyreader.gif" width="1120" alt="PyReader 4.1. Mavi platform üzerinde süzülen 3B robot el sallıyor.">
+  <img src="docs/media/en/pyreader.gif" width="1120" alt="PyReader's animated 3D robot waving above a blue platform">
 </p>
 
-<p align="center">
-  <a href="docs/README.en.md">English</a> &nbsp; · &nbsp;
-  <a href="#kurulum">Kurulum</a> &nbsp; · &nbsp;
-  <a href="#ilk-bot">İlk bot</a> &nbsp; · &nbsp;
-  <a href="#bot-merkezi">Bot merkezi</a> &nbsp; · &nbsp;
-  <a href="PRIVACY.md">Gizlilik</a> &nbsp; · &nbsp;
-  <a href="CONTRIBUTING.md">Katkı</a>
-</p>
+[ Türkçe ](README.tr.md) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 # PyReader
 
-**Windows için yerel Python süreç ve bot yöneticisi.** Bir botun ne kadar bellek kullandığını görmek için Python, Node ve tarayıcı süreçlerini tek tek toplamanız gerekmez. PyReader ilişkili süreçleri aynı satırda toplar. Botun son başarılı işlemini, hatalarını ve kaynak geçmişini bir profilden takip edebilirsiniz.
+**A local Python process and bot manager for Windows.** See the cost of a Python script together with the browsers and Node processes it launches. Check its last successful operation, inspect recent output and compare CPU and memory trends. Available in English and Turkish.
 
-![PyReader ana ekranında CPU, RAM, süreçler ve gruplar](docs/media/dashboard.png)
+![PyReader dashboard showing synthetic process and resource data](docs/media/en/dashboard.png)
 
-*Görsellerdeki botlar, adlar ve ölçümler örnektir. Tüm görseller bu depodan yüklenir.*
+## Get PyReader
 
-## Kurulum
+[**Download for Windows x64**](https://github.com/davutozdemirr/PyReader/releases/latest) · [All releases](https://github.com/davutozdemirr/PyReader/releases)
 
-Windows x64 üzerinde Python 3.14 ile test edildi. Hızlandırılmış oynatıcı için derleme sırasında Zig kullanılır. Proje klasöründe PowerShell açın. Aşağıdaki komutlar bağımlılıkları projeye özel bir sanal ortama kurar.
+| Choose | How to use it |
+| --- | --- |
+| `PyReader-Setup-4.2.0-x64.exe` | Install for your Windows account with a Start menu shortcut and an optional desktop shortcut. |
+| `PyReader.exe` | Launch directly. Settings and history still use your local Windows profile. |
+
+Both files are unsigned. Compare your download's SHA-256 hash with `SHA256SUMS.txt` on the release page.
+
+**Language** · English is the default. Select **English** or **Türkçe** beside the PyReader logo, quit the app completely and reopen it. Your profiles, group names and bot output stay unchanged. Windows controls the language of system dialogs.
+
+## Run from source
+
+Tested on Windows x64 with Python 3.14. Run these commands in PowerShell from the repository root.
 
 ```powershell
 py -3.14 -m venv .venv
@@ -30,101 +34,41 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe client\PyReader.py
 ```
 
-Kurulum betiği, `frames` klasöründeki on parçayı birleştirir ve SHA-256 özetini doğrular. Bu işlem internet bağlantısı gerektirmez. Kendi ürettiğiniz kareleri korumak için mevcut bir model arşivi değiştirilmez.
+The build requirements include the Zig compiler. For a Python-only fallback, use `requirements.txt` and run `prepare_assets.py` instead of `compile_player.py` to assemble the ten local archive parts and verify their SHA-256 digest. To build a single Windows executable, run `.\.venv\Scripts\python.exe build.py`. The output is `dist\PyReader.exe`. Running bots still requires a Python interpreter with their dependencies.
 
-Yalnızca Python ile çalıştırmak için `requirements.txt` dosyasını kullanıp `compile_player.py` yerine `.\.venv\Scripts\python.exe prepare_assets.py` çalıştırın. Bu durumda uygulama yedek oynatıcıya geçer.
+## Try an offline bot
 
-### Tek dosyalık Windows uygulaması
+1. Open **Bot center → New profile**. Pick [pulse_demo.py](examples/pulse_demo.py) as the script.
+2. Set **Heartbeat timeout** to `10` seconds. Leave recovery disabled and the schedule blank.
+3. Select **Save → Start**. Open **Console** to see the output.
 
-```powershell
-.\.venv\Scripts\python.exe build.py
-```
+The sample completes ten batches in about twenty seconds. Each successful batch prints `PYREADER_OK` on its own line. The supervisor consumes this line and updates the last success time. For an existing job, send the signal only after the operation succeeds, or point the profile to a file that is updated after successful work.
 
-Çıktı `dist\PyReader.exe` olur. Derlenmiş uygulama kendi arayüzü için Python içerir. Botları çalıştırmak için ayrıca bir Python yorumlayıcısı ve ilgili botun bağımlılıkları gerekir. Botun kendi sanal ortamını profilinden seçebilirsiniz.
+![English profile editor with example values](docs/media/en/profile.png)
 
-## İlk bot
+## Controls
 
-1. **Bot merkezi → Yeni profil** yolunu izleyin.
-2. **Python betiği** alanında [pulse_demo.py](examples/pulse_demo.py) dosyasını seçin. Grup adına `Deneme` yazın.
-3. **Sinyal süresi** alanına `10` girin. Otomatik yeniden başlatmayı kapalı, saat alanlarını boş bırakın.
-4. **Kaydet → Başlat** düğmelerini kullanın ve **Konsol** sekmesini açın.
-
-Örnek bot iki saniyede bir hesap yapar. Her başarılı adımda **Son başarı** zamanı yenilenir. On adım sonunda bot kendiliğinden kapanır ve **Tamamlandı** görünür. Örnek ağ bağlantısı veya hesap gerektirmez.
-
-> [!TIP]
-> Çalışan bir betiğe sağ tıklayıp **Bot merkezinde aç** seçeneğini kullanarak profil alanlarını doldurabilirsiniz. Harici süreç o anki yöneticisinin kontrolünde kalır.
-
-## Bot merkezi
-
-| İhtiyaç | Nasıl çalışır? |
+| Interface | What to expect |
 | --- | --- |
-| Kaynak tüketimini görmek | **CPU +** ve **RAM +** sütunları, Python sürecini ve ona bağlanan alt süreçleri içerir. Başlığa tıklayarak sıralayın. |
-| Botları ayırmak | Proje grubu oluşturun ve ana ekrandaki grup filtresini kullanın. Profilsiz betiklerde klasör adı kullanılır. |
-| Çift başlatmayı önlemek | Başlatmadan hemen önce betiğin tam yolu çalışan ve yeni başlatılmış süreçlerle karşılaştırılır. Erişilemeyen komutlar tespit edilemeyebilir. |
-| CPU ve RAM uyarısı almak | İki ardışık ölçümde sınır aşılırsa uyarı gelir. `0` ilgili sınırı kapatır. Kaynak uyarısı botu durdurmaz. |
-| Hataları incelemek | Merkezden başlatılan her bot için son 300 satır bellekte tutulur. Çıktıyı dondurun veya yalnızca hataları gösterin. |
-| Sorunlu botu bulmak | Başarı sinyali gecikmesi, hatalı çıkış ve normal tamamlanma ayrı gösterilir. |
-| Kurtarmayı sınırlamak | İsteğe bağlı kurtarma, hatalı çıkışta 5, 15 ve 45 saniye bekler. On dakikada en çok üç deneme yapar. |
-| Saat belirlemek | Başlangıç ve bitiş saatleri günlük, yerel saatle çalışır. PyReader kapalıyken kaçırılan saatler sonradan uygulanmaz. |
-| Arka planda izlemek | **Tepsiye al** çizimi durdurur. Zamanlama ve etkin izleme devam eder. Tepsi simgesine tıklayarak geri dönün. |
-| Eğilimi görmek | **Geçmiş** sekmesinde son 1, 6 veya 24 saati karşılaştırın. Tarama yapıldığında her dakika için bir örnek kaydedilir. |
+| **CPU + / RAM +** | Each accessible child is counted once under its nearest visible Python ancestor. A tilde marks an estimate. |
+| **Bot center** | Group profiles by project, set daily start and stop times, configure alerts and monitor recent activity. |
+| **Console** | Up to 300 lines of in-memory output per managed bot. Pause display or filter for errors. |
+| **History** | One local sample per minute, with 1, 6 and 24 hour views. |
+| **Alerts** | CPU and RAM alerts after two consecutive samples above the chosen limit. |
+| **Hide to tray** | Hide the window while the scheduler and enabled monitoring stay active. |
 
-<p align="center">
-  <a href="docs/media/profile.png"><img src="docs/media/profile.png" width="49%" alt="Profilde kaynak sınırları ve günlük zamanlama"></a>
-  <a href="docs/media/history.png"><img src="docs/media/history.png" width="49%" alt="Botun son bir saatlik CPU ve RAM grafikleri"></a>
-</p>
+![CPU and memory chart for a fictional bot](docs/media/en/history.png)
 
-### Başarı sinyali
+Automatic recovery is off by default. Opting in allows three retries in ten minutes, with delays of 5, 15 and 45 seconds after failures. Recovery from a stalled job also requires at least one successful heartbeat. Only bots started by the current session through the bot center are eligible for automatic control. Avoid enabling a second supervisor for the same script.
 
-Bir işlemin açık kalması, işini tamamladığını göstermez. Kendi botunuzda her başarılı çevrimin **sonunda**, tek satır halinde şu sinyali gönderin.
+Schedules use local time and require PyReader to be running. Turning off automatic scans pauses resource alerts and historical sampling until the next scan.
 
-```python
-print("PYREADER_OK", flush=True)
-```
+## Rendering and privacy
 
-Bunun yerine **Son başarılı işlemi gösteren dosya** alanından her başarıda güncellenen bir dosya seçebilirsiniz. PyReader yalnızca değişiklik zamanını okur. Zaman aşımını en uzun normal çevrimden daha yüksek ayarlayın. İlk sinyal hiç gelmezse uyarı verilir. Yanıtsızlık nedeniyle yeniden başlatma için en az bir başarılı sinyal ve iki kurtarma seçeneğinin de açık olması gerekir.
+The [3D scene](model.frag) is rendered ahead of time. Version 4.2 uses a [native player](native/player.c) with an independent Windows timer and fixed buffers. The player targets 60 FPS, skips stale frames and sleeps while hidden. The UI and render threads use above-normal scheduling priority. Scan workers request this priority only while sampling. The [fallback player](client/motion.py) can adapt to 30 FPS.
 
-> [!IMPORTANT]
-> Botu başka bir uygulama yönetiyorsa zamanlamayı ve otomatik kurtarmayı kapalı bırakın. PyReader yalnızca bu oturumda **Bot merkezi** üzerinden başlattığı süreçlere otomatik müdahale eder. Ana listedeki elle sonlandırma komutları harici süreçlere de uygulanabilir.
+Run `.\.venv\Scripts\python.exe tools\benchmark.py --seconds 30` with the robot visible to observe frame delivery under your current load. The tool counts successful drawing calls, reports simultaneous high CPU and memory samples separately and generates no additional stress workload. This is not a monitor refresh rate measurement or a frame rate guarantee.
 
-### Ölçümleri yorumlama
+Settings and metrics are stored locally in `%LOCALAPPDATA%\PyReader`. Exports omit command lines and full paths but retain script names and process IDs. Review exports and screenshots before sharing. The images in this repository use synthetic data.
 
-- Her alt süreç, listelenen en yakın Python üst sürecine bir kez yazılır. İç içe çalışan Python betikleri kendi satırlarında kalır. CPU payı tüm mantıksal işlemciler üzerinden hesaplanır.
-- PyReader uygun sistemlerde [Windows özel çalışma kümesini](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2) kullanır. `~` işareti, RSS kullanıldığını veya bazı süreçlerin okunamadığını belirtir. Ayrıntılardaki **RAM (RSS)** yalnızca seçili sürece aittir.
-- **Otomatik** kapalıyken liste, sınır kontrolleri ve geçmiş yeni taramayı bekler. Profilin zamanlayıcısı ve yönetilen sürecin çıkış kontrolü ayrı çalışır. **Son ölçüm** en son tarama zamanını gösterir.
-- **Alt süreçler ve ağ** ayrıntıları ayrı bir iş parçacığında sorgulanır. Yük arttığında sorgu aralığı uzar.
-
-## 3B animasyonlar
-
-Robot ve kart simgelerinin geometrisi [GLSL sahnesinde](model.frag) tanımlıdır. [Üretim betiği](render.py) kareleri önceden hesaplar. Uygulama, [oynatıcı](client/motion.py) üzerinden yalnızca ihtiyaç duyulan kareyi açar. Robotun üzerine tıkladığınızda el sallar.
-
-**4.1 sürümünde** [Windows oynatıcısı](native/player.c) kare zamanlamasını, açma işlemini ve çizimi Python'dan bağımsız yürütür. Hedef **60 kare/sn**. Eski kareleri sıraya koymak yerine doğrudan geçerli zamana ait kareyi çizer. Pencere küçültüldüğünde veya tepsiye alındığında çizim durur. Python yedek oynatıcısı gerektiğinde 30 kare/sn hedefine iner.
-
-Uygulama, pencere ve çizim iş parçacıklarına Windows'un normalin bir üstündeki önceliğini verir. Süreç tarayıcısı da yalnızca ölçüm sırasında bu önceliği kullanır. Botların işlem önceliği otomatik olarak değiştirilmez.
-
-Kendi bilgisayarınızda `.\.venv\Scripts\python.exe tools\benchmark.py --seconds 30` komutuyla ölçebilirsiniz. Robotu görünür tutun. [Ölçüm aracı](tools/benchmark.py) başarılı çizimlerin hızını, kare sürelerini ve aynı anda en az %99 CPU ve RAM gözlenen örnekleri raporlar. Kendi başına yük oluşturmaz. Çizim hızı ekranın fiziksel yenileme hızından farklı olabilir. Sabit kare hızı garanti edilemez.
-
-<details>
-<summary>Modelleri ve README animasyonunu yeniden üretme</summary>
-
-Hazır kareler depoda bulunur. Yeniden üretmek için OpenGL 3.3 destekleyen bir ortam gerekir. Aşağıdaki komutlar mevcut görselleri yeniler.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-render.txt
-.\.venv\Scripts\python.exe render.py export
-.\.venv\Scripts\python.exe tools\render_banner.py
-```
-
-Değişen görselleri paylaşmadan önce kontrol edin. Dağıtım denetimi beklediği dosya özetleri değişince durur.
-
-</details>
-
-## Gizlilik ve doğrulama
-
-PyReader hesap açmayı gerektirmez. Ayarlar ve ölçümler yerel kullanıcı dizininde kalır. CSV ve JSON çıktıları komut satırını ve tam yolları içermez. Betik adları ve PID değerleri çıktıda kalır. Dosyaları paylaşmadan önce [gizlilik notunu](PRIVACY.md) okuyun.
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Yayımlamadan önce [dosya denetimini](CONTRIBUTING.md) çalıştırın. Hassas bir sorun için [güvenlik bildirimini](SECURITY.md) izleyin. Üçüncü taraf LZ4 bildirimleri [lisans dosyasında](client/art/lz4-LICENSE) bulunur.
+Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` to test the core behavior. Check a clean release folder with `py -3.14 tools\check_release.py` or use `--index` to review the Git index. These checks complement manual review.

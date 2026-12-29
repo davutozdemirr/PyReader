@@ -1,0 +1,85 @@
+name: Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - version.txt
+
+permissions:
+  contents: read
+
+concurrency: pyreader-windows-release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Verify source and install build requirements
+        run: |
+          python tools/check_release.py --index
+          if ($LASTEXITCODE) { exit 1 }
+          python -m pip install -r requirements-build.txt
+      - name: Compile and test
+        run: |
+          python compile_player.py
+          if ($LASTEXITCODE) { exit 1 }
+          python -m unittest discover -s tests -v
+      - name: Build Windows app
+        run: python build.py
+      - name: Build English and Turkish installer
+        run: |
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg' -OutFile is.zip
+          if ((Get-FileHash is.zip).Hash -ne 'F780898E402FF80612CC8D9FCB8C6E02932BD1CB4C900FFDAA31F9341CFB49F4') { throw 'Compiler checksum mismatch' }
+          Expand-Archive is.zip -DestinationPath installer-tools
+          & .\installer-tools\tools\ISCC.exe /Q installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          # Exercise setup on the disposable Windows runner before publishing.
+          $setup = (Resolve-Path dist\PyReader-Setup-4.2.0-x64.exe).Path
+          $install = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT /NORESTART /LANG=en' -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode) { throw 'Installer failed' }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\PyReader\PyReader.exe'
+          if ((Get-FileHash $app).Hash -ne (Get-FileHash dist\PyReader.exe).Hash) { throw 'Installed file mismatch' }
+          Set-Location dist
+          if ((Get-Item PyReader.exe).VersionInfo.ProductVersion -ne '4.2.0') { throw 'Check release version' }
+          Get-FileHash PyReader.exe,PyReader-Setup-4.2.0-x64.exe | ForEach-Object {
+            "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
+          } | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/PyReader.exe
+            dist/PyReader-Setup-4.2.0-x64.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    if: github.repository == 'davutozdemirr/PyReader' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create v4.2.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PyReader 4.2.0 · English & Türkçe" \
+            --notes "Windows x64 · Choose PyReader-Setup-4.2.0-x64.exe to install, or PyReader.exe to run directly. English is the default. Change the language in the header and reopen the app. The binaries are unsigned. SHA256SUMS.txt lists both checksums.
+
+          Windows x64 · Kurulum için PyReader-Setup-4.2.0-x64.exe, doğrudan çalıştırmak için PyReader.exe dosyasını indirin. Üst menüden Türkçe seçip uygulamayı yeniden açın. Dosyalar dijital imza içermez. Özetler SHA256SUMS.txt dosyasındadır." \
+            PyReader.exe PyReader-Setup-4.2.0-x64.exe SHA256SUMS.txt

@@ -32,6 +32,7 @@ from typing import Any, Callable, Optional
 
 from fleet import Fleet, Gate, atomic_save, clean, path_key, public_row
 from hub import Hub
+from language import LANGUAGE, OPTIONS, read_language, save_language, tr
 from motion import ModelPlayer
 from PIL import Image, ImageDraw, ImageTk
 from playback import interactive_priority, restore_priority
@@ -41,13 +42,21 @@ from tray import Tray
 try:
     import psutil
 except ImportError as exc:  # pragma: no cover
-    raise SystemExit("PyReader için 'psutil' paketi gereklidir. Kurmak için: pip install psutil") from exc
+    raise SystemExit(
+        tr(
+            "PyReader requires psutil. Run pip install psutil",
+            "PyReader için 'psutil' paketi gereklidir. Kurmak için: pip install psutil",
+        )
+    ) from exc
 
 try:
     import customtkinter as ctk
 except ImportError as exc:  # pragma: no cover
     raise SystemExit(
-        "PyReader için 'customtkinter' paketi gereklidir. Kurmak için: pip install customtkinter"
+        tr(
+            "PyReader requires customtkinter. Run pip install customtkinter",
+            "PyReader için 'customtkinter' paketi gereklidir. Kurmak için: pip install customtkinter",
+        )
     ) from exc
 
 
@@ -56,8 +65,8 @@ except ImportError as exc:  # pragma: no cover
 # =============================================================================
 
 APP_NAME = "PyReader"
-APP_SUBTITLE = "Python Süreç ve Bot Yöneticisi"
-APP_VERSION = "4.1"
+APP_SUBTITLE = tr("Python Process and Bot Manager", "Python Süreç ve Bot Yöneticisi")
+APP_VERSION = "4.2"
 THEME = {
     "bg_app": "#0a101c",
     "bg_panel": "#111a29",
@@ -97,36 +106,41 @@ PRIORITY_LABELS: dict[int, str] = {}
 PRIORITY_OPTIONS: list[tuple[str, int]] = []
 if IS_WINDOWS:
     _prio_pairs = [
-        ("Düşük (Idle)", getattr(psutil, "IDLE_PRIORITY_CLASS", 64)),
-        ("Normal Altı", getattr(psutil, "BELOW_NORMAL_PRIORITY_CLASS", 16384)),
+        (tr("Low (Idle)", "Düşük (Idle)"), getattr(psutil, "IDLE_PRIORITY_CLASS", 64)),
+        (tr("Below normal", "Normal Altı"), getattr(psutil, "BELOW_NORMAL_PRIORITY_CLASS", 16384)),
         ("Normal", getattr(psutil, "NORMAL_PRIORITY_CLASS", 32)),
-        ("Normal Üstü", getattr(psutil, "ABOVE_NORMAL_PRIORITY_CLASS", 32768)),
-        ("Yüksek", getattr(psutil, "HIGH_PRIORITY_CLASS", 128)),
+        (tr("Above normal", "Normal Üstü"), getattr(psutil, "ABOVE_NORMAL_PRIORITY_CLASS", 32768)),
+        (tr("High", "Yüksek"), getattr(psutil, "HIGH_PRIORITY_CLASS", 128)),
     ]
     PRIORITY_OPTIONS = _prio_pairs
     PRIORITY_LABELS = {val: label for label, val in _prio_pairs}
-    PRIORITY_LABELS[getattr(psutil, "REALTIME_PRIORITY_CLASS", 256)] = "Gerçek Zamanlı"
+    PRIORITY_LABELS[getattr(psutil, "REALTIME_PRIORITY_CLASS", 256)] = tr("Real time", "Gerçek Zamanlı")
 
 STATUS_TR = {
-    "running": "Çalışıyor",
-    "sleeping": "Uyuyor",
-    "stopped": "Duraklatıldı",
-    "disk-sleep": "Disk Bekliyor",
-    "zombie": "Zombi",
-    "dead": "Sonlandı",
-    "idle": "Boşta",
-    "waking": "Uyanıyor",
-    "parked": "Beklemede",
+    "running": tr("Running", "Çalışıyor"),
+    "sleeping": tr("Sleeping", "Uyuyor"),
+    "stopped": tr("Paused", "Duraklatıldı"),
+    "disk-sleep": tr("Waiting for disk", "Disk Bekliyor"),
+    "zombie": tr("Zombie", "Zombi"),
+    "dead": tr("Exited", "Sonlandı"),
+    "idle": tr("Idle", "Boşta"),
+    "waking": tr("Waking", "Uyanıyor"),
+    "parked": tr("Waiting", "Beklemede"),
 }
 
 REFRESH_OPTIONS = {
-    "1 sn": 1000,
-    "2 sn": 2000,
-    "5 sn": 5000,
-    "10 sn": 10000,
+    tr("1 s", "1 sn"): 1000,
+    tr("2 s", "2 sn"): 2000,
+    tr("5 s", "5 sn"): 5000,
+    tr("10 s", "10 sn"): 10000,
 }
 
-CATEGORY_FILTERS = ("Tümü", "Bot / Betik", "Modül", "Diğer")
+CATEGORY_FILTERS = (
+    tr("All", "Tümü"),
+    tr("Bot / Script", "Bot / Betik"),
+    tr("Module", "Modül"),
+    tr("Other", "Diğer"),
+)
 
 # Python CLI bayrakları (sonraki argümanı tüketenler ve tek başına olanlar)
 _PY_FLAGS_WITH_ARG = {"-W", "-X", "--check-hash-based-pycs"}
@@ -161,6 +175,11 @@ _PY_SINGLE_FLAGS = {
 # =============================================================================
 # YARDIMCI BİÇİMLENDİRME FONKSİYONLARI
 # =============================================================================
+
+
+def percent(value, digits):
+    number = f"{value:.{digits}f}"
+    return tr(number + "%", "%" + number)
 
 
 def format_bytes(num_bytes: int | float) -> str:
@@ -242,7 +261,7 @@ def detect_python_env(exe_path: str, cmd0: str = "") -> str:
     """Python yolundan sanal ortam (venv, conda, uv, poetry) veya global sürümü tespit eder."""
     candidate = exe_path or cmd0
     if not candidate:
-        return "Bilinmiyor"
+        return tr("Unknown", "Bilinmiyor")
     norm = candidate.replace("\\", "/")
     parts = [p for p in norm.split("/") if p]
     low_parts = [p.lower() for p in parts]
@@ -291,15 +310,15 @@ def parse_python_command(cmdline: list[str], cwd: str, proc_name: str) -> tuple[
     if not cmdline:
         low_name = (proc_name or "").lower()
         if low_name in ("py.exe", "pyw.exe"):
-            return ("Python Başlatıcı (py)", "other", "")
-        return ("Erişim Kısıtlı / Arka Plan", "other", "")
+            return (tr("Python Launcher (py)", "Python Başlatıcı (py)"), "other", "")
+        return (tr("Restricted / Background", "Erişim Kısıtlı / Arka Plan"), "other", "")
 
     args = cmdline[1:]
     if not args:
         low_name = (proc_name or "").lower()
         if "pythonw" in low_name:
-            return ("Sessiz Python (pythonw)", "other", "")
-        return ("Etkileşimli (REPL)", "other", "")
+            return (tr("Windowless Python (pythonw)", "Sessiz Python (pythonw)"), "other", "")
+        return (tr("Interactive (REPL)", "Etkileşimli (REPL)"), "other", "")
 
     i = 0
     while i < len(args):
@@ -317,10 +336,10 @@ def parse_python_command(cmdline: list[str], cwd: str, proc_name: str) -> tuple[
             if i + 1 < len(args):
                 mod = args[i + 1]
                 return (f"-m {mod}", "module", "")
-            return ("Modül (-m)", "module", "")
+            return (tr("Module (-m)", "Modül (-m)"), "module", "")
 
         if arg == "-c":
-            return ("Satır içi kod (-c)", "other", "")
+            return (tr("Inline code (-c)", "Satır içi kod (-c)"), "other", "")
 
         if arg in _PY_FLAGS_WITH_ARG:
             i += 2
@@ -335,7 +354,7 @@ def parse_python_command(cmdline: list[str], cwd: str, proc_name: str) -> tuple[
             continue
 
         if arg == "-":
-            return ("Standart Girdi (stdin)", "other", "")
+            return (tr("Standard input (stdin)", "Standart Girdi (stdin)"), "other", "")
 
         # İlk konumsal argüman -> betik veya çalıştırılan dosya
         raw_target = arg.strip('"').strip("'")
@@ -356,7 +375,7 @@ def parse_python_command(cmdline: list[str], cwd: str, proc_name: str) -> tuple[
 
         return (base, "other", resolved if os.path.exists(resolved) else "")
 
-    return ("Etkileşimli (REPL)", "other", "")
+    return (tr("Interactive (REPL)", "Etkileşimli (REPL)"), "other", "")
 
 
 ART = Path(__file__).resolve().parent / "art"
@@ -492,15 +511,15 @@ class ProcessTable(tk.Canvas):
     """Virtualized table with stable selection by PID and creation time."""
 
     specs = (
-        ("name", "Betik / Bot", 215),
+        ("name", tr("Script / Bot", "Betik / Bot"), 215),
         ("pid", "PID", 72),
-        ("status", "Durum", 108),
+        ("status", tr("Status", "Durum"), 108),
         ("cpu", "CPU +", 72),
         ("ram", "RAM +", 108),
-        ("uptime", "Süre", 87),
-        ("group", "Grup", 126),
-        ("env", "Ortam", 118),
-        ("folder", "Klasör", 175),
+        ("uptime", tr("Uptime", "Süre"), 87),
+        ("group", tr("Group", "Grup"), 126),
+        ("env", tr("Environment", "Ortam"), 118),
+        ("folder", tr("Folder", "Klasör"), 175),
     )
 
     def __init__(self, master, app):
@@ -1245,7 +1264,7 @@ class ProcessEngine:
 
                     display_name, category, script_path = parse_python_command(cmdline, cwd, name)
                     if access_denied and not cmdline:
-                        display_name = f"{name} (Yönetici)"
+                        display_name = f"{name}{tr(' (Admin)', ' (Yönetici)')}"
 
                     env_label = detect_python_env(exe, cmdline[0] if cmdline else "")
                     is_windowless = "pythonw" in name.lower() or "pyw" in name.lower()
@@ -1257,7 +1276,7 @@ class ProcessEngine:
                     elif cmdline:
                         folder_label = "—"
                     else:
-                        folder_label = "Erişim kısıtlı" if access_denied else "-"
+                        folder_label = tr("Access restricted", "Erişim kısıtlı") if access_denied else "-"
 
                     meta = {
                         "name": name,
@@ -1317,9 +1336,9 @@ class ProcessEngine:
 
                 ram_pct = round((ram_bytes / sys_ram_total) * 100.0, 2)
                 if status == "stopped":
-                    status_label = "Duraklatıldı"
+                    status_label = tr("Paused", "Duraklatıldı")
                 elif meta["is_windowless"] and status == "running":
-                    status_label = "Sessiz"
+                    status_label = tr("Silent", "Sessiz")
                 else:
                     status_label = STATUS_TR.get(status, status.capitalize())
 
@@ -1391,7 +1410,7 @@ class ProcessEngine:
                             LifecycleEvent(
                                 timestamp=ts_str,
                                 kind="start",
-                                message=f"Yeni süreç başladı: {label} (PID {k[0]})",
+                                message=f"{tr('Process started: ', 'Yeni süreç başladı: ')}{label} (PID {k[0]})",
                             )
                         )
                 for k, label in self._prev_known.items():
@@ -1400,7 +1419,7 @@ class ProcessEngine:
                             LifecycleEvent(
                                 timestamp=ts_str,
                                 kind="exit",
-                                message=f"Süreç sonlandı: {label} (PID {k[0]})",
+                                message=f"{tr('Process exited: ', 'Süreç sonlandı: ')}{label} (PID {k[0]})",
                             )
                         )
             self._prev_known = current_names
@@ -1515,7 +1534,7 @@ class ProcessEngine:
                         "pid": cid,
                         "name": ch_name,
                         "ram": format_bytes(ch_mem),
-                        "status": "Çalışıyor",
+                        "status": tr("Running", "Çalışıyor"),
                     }
                 )
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
@@ -1578,7 +1597,9 @@ class ProcessEngine:
             try:
                 root_p = psutil.Process(pid)
                 if expected is not None and abs(root_p.create_time() - expected.get(pid, -1)) > 0.001:
-                    errors.append(f"PID {pid} değişti. İşlem iptal edildi.")
+                    errors.append(
+                        f"PID {pid}{tr(' changed. Action canceled.', ' değişti. İşlem iptal edildi.')}"
+                    )
                     continue
                 if kill_tree:
                     try:
@@ -1589,7 +1610,9 @@ class ProcessEngine:
             except psutil.NoSuchProcess:
                 continue
             except psutil.AccessDenied:
-                errors.append(f"PID {pid}: Erişim reddedildi (Yönetici izni gerekebilir).")
+                errors.append(
+                    f"PID {pid}{tr(': Access denied (administrator rights may be required).', ': Erişim reddedildi (Yönetici izni gerekebilir).')}"
+                )
 
         # Tekilleştir
         unique: dict[int, psutil.Process] = {p.pid: p for p in targets if p.pid not in self._own_pids}
@@ -1606,7 +1629,9 @@ class ProcessEngine:
             except psutil.NoSuchProcess:
                 pass
             except psutil.AccessDenied:
-                errors.append(f"PID {p.pid}: Kapatılamadı (Erişim reddedildi).")
+                errors.append(
+                    f"PID {p.pid}{tr(': Could not close (access denied).', ': Kapatılamadı (Erişim reddedildi).')}"
+                )
             except Exception as exc:
                 errors.append(f"PID {p.pid}: {exc}")
 
@@ -1617,7 +1642,9 @@ class ProcessEngine:
             except psutil.NoSuchProcess:
                 pass
             except psutil.AccessDenied:
-                errors.append(f"PID {p.pid}: Zorla sonlandırılamadı (Erişim reddedildi).")
+                errors.append(
+                    f"PID {p.pid}{tr(': Could not force quit (access denied).', ': Zorla sonlandırılamadı (Erişim reddedildi).')}"
+                )
             except Exception as exc:
                 errors.append(f"PID {p.pid}: {exc}")
 
@@ -1625,14 +1652,17 @@ class ProcessEngine:
             gone2, still_alive = psutil.wait_procs(alive, timeout=1.2)
             gone.extend(gone2)
             for p in still_alive:
-                errors.append(f"PID {p.pid}: Süreç yanıt vermiyor.")
+                errors.append(f"PID {p.pid}{tr(': Process not responding.', ': Süreç yanıt vermiyor.')}")
 
         return (len(gone), errors)
 
     def restart_process(self, record: ProcessRecord) -> tuple[bool, str]:
         """Seçili süreci kapatıp aynı komut, ortam ve çalışma diziniyle yeniden başlatır."""
         if not record.cmdline:
-            return (False, f"PID {record.pid} için komut satırı okunamadı; yeniden başlatılamıyor.")
+            return (
+                False,
+                f"PID {record.pid}{tr(' command line unavailable. Cannot restart.', ' için komut satırı okunamadı; yeniden başlatılamıyor.')}",
+            )
 
         cmd = list(record.cmdline)
         cwd = record.cwd if (record.cwd and os.path.isdir(record.cwd)) else None
@@ -1642,14 +1672,20 @@ class ProcessEngine:
                 cwd = parent_dir
 
         if record.script_path and GATE.duplicate(record.script_path, exclude=record.pid):
-            return False, "Aynı betik zaten çalışıyor. Yeniden başlatma iptal edildi."
+            return False, tr(
+                "Script already running. Restart canceled.",
+                "Aynı betik zaten çalışıyor. Yeniden başlatma iptal edildi.",
+            )
         gone, errors = self.terminate_processes(
             [record.pid], force=False, kill_tree=True, expected={record.pid: record.create_time}
         )
         if not gone and not errors:
-            return False, "Süreç zaten sona ermiş."
+            return False, tr("Process already exited.", "Süreç zaten sona ermiş.")
         if errors:
-            return (False, "Eski süreç durdurulamadı: " + "; ".join(errors))
+            return (
+                False,
+                tr("Could not stop the old process: ", "Eski süreç durdurulamadı: ") + "; ".join(errors),
+            )
 
         try:
             creationflags = 0
@@ -1665,47 +1701,56 @@ class ProcessEngine:
             new_proc = GATE.launch(record.script_path, launch) if record.script_path else launch()
             return (
                 True,
-                f"'{record.display_name}' yeniden başlatıldı (Yeni PID: {new_proc.pid}).",
+                f"""'{record.display_name}{tr("' restarted (new PID: ", "' yeniden başlatıldı (Yeni PID: ")}{new_proc.pid}).""",
             )
         except Exception as exc:
-            return (False, f"Yeniden başlatma başarısız: {exc}")
+            return (False, f"{tr('Restart failed: ', 'Yeniden başlatma başarısız: ')}{exc}")
 
     def toggle_suspend(self, pid: int, expected=None) -> tuple[bool, str]:
         """Süreci duraklatır (suspend) veya devam ettirir (resume)."""
         try:
             p = psutil.Process(pid)
             if expected is not None and abs(p.create_time() - expected) > 0.001:
-                return False, "Süreç kimliği değişti."
+                return False, tr("Process identity changed.", "Süreç kimliği değişti.")
             if p.status() == psutil.STATUS_STOPPED:
                 p.resume()
                 self._suspended_pids.discard(pid)
-                return (True, f"PID {pid} devam ettirildi.")
+                return (True, f"PID {pid}{tr(' resumed.', ' devam ettirildi.')}")
             p.suspend()
             self._suspended_pids.add(pid)
-            return (True, f"PID {pid} duraklatıldı.")
+            return (True, f"PID {pid}{tr(' paused.', ' duraklatıldı.')}")
         except psutil.NoSuchProcess:
             self._suspended_pids.discard(pid)
-            return (False, f"PID {pid} artık çalışmıyor.")
+            return (False, f"PID {pid}{tr(' is no longer running.', ' artık çalışmıyor.')}")
         except psutil.AccessDenied:
-            return (False, f"PID {pid}: Erişim reddedildi (Yönetici izni gerekir).")
+            return (
+                False,
+                f"PID {pid}{tr(': Access denied (administrator rights required).', ': Erişim reddedildi (Yönetici izni gerekir).')}",
+            )
         except Exception as exc:
-            return (False, f"İşlem başarısız: {exc}")
+            return (False, f"{tr('Action failed: ', 'İşlem başarısız: ')}{exc}")
 
     def set_priority(self, pid: int, priority_class: int, expected=None) -> tuple[bool, str]:
         """Windows süreç önceliğini değiştirir."""
         try:
             p = psutil.Process(pid)
             if expected is not None and abs(p.create_time() - expected) > 0.001:
-                return False, "Süreç kimliği değişti."
+                return False, tr("Process identity changed.", "Süreç kimliği değişti.")
             p.nice(priority_class)
             label = PRIORITY_LABELS.get(priority_class, str(priority_class))
-            return (True, f"PID {pid} önceliği '{label}' olarak ayarlandı.")
+            return (
+                True,
+                f"""PID {pid}{tr(" priority set to '", " önceliği '")}{label}{tr("'.", "' olarak ayarlandı.")}""",
+            )
         except psutil.NoSuchProcess:
-            return (False, f"PID {pid} artık çalışmıyor.")
+            return (False, f"PID {pid}{tr(' is no longer running.', ' artık çalışmıyor.')}")
         except psutil.AccessDenied:
-            return (False, f"PID {pid}: Öncelik değiştirilemedi (Erişim reddedildi).")
+            return (
+                False,
+                f"PID {pid}{tr(': Unable to change priority (access denied).', ': Öncelik değiştirilemedi (Erişim reddedildi).')}",
+            )
         except Exception as exc:
-            return (False, f"Öncelik hatası: {exc}")
+            return (False, f"{tr('Priority error: ', 'Öncelik hatası: ')}{exc}")
 
     def launch_script(
         self,
@@ -1718,7 +1763,13 @@ class ProcessEngine:
     ) -> tuple[bool, str]:
         """Yeni bir Python betiği/botu başlatır."""
         if not script_path or not os.path.isfile(script_path):
-            return (False, "Geçerli bir Python (.py / .pyw) dosyası seçilmedi.")
+            return (
+                False,
+                tr(
+                    "Select a valid Python script (.py / .pyw).",
+                    "Geçerli bir Python (.py / .pyw) dosyası seçilmedi.",
+                ),
+            )
 
         exe = (
             python_exe.strip()
@@ -1726,7 +1777,10 @@ class ProcessEngine:
             else find_project_python(script_path, windowless=background)
         )
         if not exe or not os.path.isfile(exe) or is_reader(exe):
-            return False, "Python bulunamadı. Bot başlat penceresinden python.exe seçin."
+            return False, tr(
+                "Python not found. Choose python.exe in the launch dialog.",
+                "Python bulunamadı. Bot başlat penceresinden python.exe seçin.",
+            )
         work_dir = cwd.strip() if (cwd and os.path.isdir(cwd.strip())) else str(Path(script_path).parent)
 
         try:
@@ -1736,7 +1790,7 @@ class ProcessEngine:
                 a[1:-1] if len(a) >= 2 and a[0] == a[-1] and a[0] in ('"', "'") else a for a in extra_args
             ]
         except ValueError as exc:
-            return (False, f"Argüman sözdizimi hatası: {exc}")
+            return (False, f"{tr('Argument syntax error: ', 'Argüman sözdizimi hatası: ')}{exc}")
 
         cmd = [exe, script_path, *extra_args]
         try:
@@ -1751,10 +1805,10 @@ class ProcessEngine:
             )
             return (
                 True,
-                f"'{os.path.basename(script_path)}' başlatıldı (PID: {proc.pid}).",
+                f"""'{os.path.basename(script_path)}{tr("' started (PID: ", "' başlatıldı (PID: ")}{proc.pid}).""",
             )
         except Exception as exc:
-            return (False, f"Betik başlatılamadı: {exc}")
+            return (False, f"{tr('Script launch failed: ', 'Betik başlatılamadı: ')}{exc}")
 
     @staticmethod
     def open_location(script_path: str, cwd: str) -> tuple[bool, str]:
@@ -1763,18 +1817,27 @@ class ProcessEngine:
             if IS_WINDOWS:
                 if script_path and os.path.isfile(script_path):
                     spawn_external(["explorer", "/select,", os.path.normpath(script_path)])
-                    return (True, f"Konum açıldı: {os.path.basename(script_path)}")
+                    return (
+                        True,
+                        f"{tr('Opened location: ', 'Konum açıldı: ')}{os.path.basename(script_path)}",
+                    )
                 if cwd and os.path.isdir(cwd):
                     os.startfile(os.path.normpath(cwd))
-                    return (True, f"Klasör açıldı: {cwd}")
-                return (False, "Bu süreç için erişilebilir bir dosya/klasör yolu bulunamadı.")
+                    return (True, f"{tr('Opened folder: ', 'Klasör açıldı: ')}{cwd}")
+                return (
+                    False,
+                    tr(
+                        "No accessible path for this process.",
+                        "Bu süreç için erişilebilir bir dosya/klasör yolu bulunamadı.",
+                    ),
+                )
             target = str(Path(script_path).parent) if script_path else cwd
             if target and os.path.isdir(target):
                 subprocess.Popen(["xdg-open", target])
-                return (True, f"Klasör açıldı: {target}")
-            return (False, "Konum bulunamadı.")
+                return (True, f"{tr('Opened folder: ', 'Klasör açıldı: ')}{target}")
+            return (False, tr("Location not found.", "Konum bulunamadı."))
         except Exception as exc:
-            return (False, f"Konum açılamadı: {exc}")
+            return (False, f"{tr('Could not open location: ', 'Konum açılamadı: ')}{exc}")
 
 
 # =============================================================================
@@ -1908,7 +1971,7 @@ class ConfirmDialog(ctk.CTkToplevel):
         title: str,
         message: str,
         items: list[str],
-        confirm_text: str = "Onayla",
+        confirm_text: str = tr("Confirm", "Onayla"),
         danger: bool = True,
         show_tree_option: bool = False,
         default_tree: bool = False,
@@ -1967,7 +2030,10 @@ class ConfirmDialog(ctk.CTkToplevel):
         if show_tree_option:
             ctk.CTkCheckBox(
                 card,
-                text="Alt süreçleri de sonlandır (Tarayıcı, worker vb.)",
+                text=tr(
+                    "Also stop child processes (browsers, workers, etc.)",
+                    "Alt süreçleri de sonlandır (Tarayıcı, worker vb.)",
+                ),
                 variable=self.kill_tree_var,
                 font=ctk.CTkFont("Segoe UI", 12),
                 text_color=THEME["text_dim"],
@@ -1983,7 +2049,7 @@ class ConfirmDialog(ctk.CTkToplevel):
 
         ctk.CTkButton(
             btn_row,
-            text="Vazgeç",
+            text=tr("Cancel", "Vazgeç"),
             width=100,
             height=34,
             fg_color=THEME["bg_elevated"],
@@ -2047,7 +2113,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
     ) -> None:
         super().__init__(parent)
         self.iconbitmap(str(ART / "PyReader.ico"))
-        self.title("Yeni Python Botu Başlat")
+        self.title(tr("Launch Python bot", "Yeni Python Botu Başlat"))
         self.configure(fg_color=THEME["bg_app"])
         self.resizable(False, False)
         self._on_launch = on_launch
@@ -2063,7 +2129,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
 
         ctk.CTkLabel(
             card,
-            text="Yeni Python Betiği / Botu Başlat",
+            text=tr("Launch a Python script or bot", "Yeni Python Betiği / Botu Başlat"),
             font=ctk.CTkFont("Segoe UI", 16, "bold"),
             text_color=THEME["blue"],
             anchor="w",
@@ -2071,7 +2137,10 @@ class LaunchBotDialog(ctk.CTkToplevel):
 
         ctk.CTkLabel(
             card,
-            text="Bir .py / .pyw dosyası seçin. Proje klasöründe .venv varsa otomatik algılanır.",
+            text=tr(
+                "Select a .py / .pyw file. A project .venv is detected automatically.",
+                "Bir .py / .pyw dosyası seçin. Proje klasöründe .venv varsa otomatik algılanır.",
+            ),
             font=ctk.CTkFont("Segoe UI", 11),
             text_color=THEME["text_dim"],
             anchor="w",
@@ -2083,7 +2152,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
             rec_frame.pack(fill="x", padx=20, pady=(0, 10))
             ctk.CTkLabel(
                 rec_frame,
-                text="Son Başlatılanlar:",
+                text=tr("Recent scripts", "Son Başlatılanlar:"),
                 font=ctk.CTkFont("Segoe UI", 11, "bold"),
                 text_color=THEME["text_dim"],
             ).pack(anchor="w", pady=(0, 4))
@@ -2097,7 +2166,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
                 self._recent_map = recent_map
                 combo = ctk.CTkOptionMenu(
                     rec_frame,
-                    values=["Hızlı seçim yapın...", *recent_map.keys()],
+                    values=[tr("Quick selection...", "Hızlı seçim yapın..."), *recent_map.keys()],
                     fg_color=THEME["bg_surface"],
                     button_color=THEME["bg_elevated"],
                     button_hover_color=THEME["bg_hover"],
@@ -2106,7 +2175,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
                     dropdown_hover_color=THEME["bg_selected"],
                     command=self._apply_recent,
                 )
-                combo.set("Hızlı seçim yapın...")
+                combo.set(tr("Quick selection...", "Hızlı seçim yapın..."))
                 combo.pack(fill="x")
 
         # Betik yolu
@@ -2116,16 +2185,28 @@ class LaunchBotDialog(ctk.CTkToplevel):
         self.py_var = tk.StringVar(value="")
         self.bg_var = tk.BooleanVar(value=False)
 
-        self._add_path_field(card, "Betik Dosyası (.py / .pyw):", self.script_var, self._browse_script)
+        self._add_path_field(
+            card,
+            tr("Script file (.py / .pyw)", "Betik Dosyası (.py / .pyw):"),
+            self.script_var,
+            self._browse_script,
+        )
         self._add_entry_field(
             card,
-            "Komut Satırı Argümanları (isteğe bağlı):",
+            tr("Command line arguments (optional)", "Komut Satırı Argümanları (isteğe bağlı):"),
             self.args_var,
             placeholder="--port 8080 --debug",
         )
-        self._add_path_field(card, "Çalışma Dizini (CWD):", self.cwd_var, self._browse_cwd)
         self._add_path_field(
-            card, "Python Yorumlayıcısı (venv otomatik algılanır):", self.py_var, self._browse_python
+            card, tr("Working directory (CWD)", "Çalışma Dizini (CWD):"), self.cwd_var, self._browse_cwd
+        )
+        self._add_path_field(
+            card,
+            tr(
+                "Python interpreter (auto-detect venv)", "Python Yorumlayıcısı (venv otomatik algılanır):"
+            ),
+            self.py_var,
+            self._browse_python,
         )
 
         # Çalışma modu
@@ -2133,7 +2214,10 @@ class LaunchBotDialog(ctk.CTkToplevel):
         mode_row.pack(fill="x", padx=20, pady=(6, 14))
         ctk.CTkCheckBox(
             mode_row,
-            text="Arka planda sessiz çalıştır (konsol penceresi açma / pythonw)",
+            text=tr(
+                "Run without a console window (pythonw)",
+                "Arka planda sessiz çalıştır (konsol penceresi açma / pythonw)",
+            ),
             variable=self.bg_var,
             command=self._sync_python_mode,
             font=ctk.CTkFont("Segoe UI", 12),
@@ -2151,7 +2235,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
 
         ctk.CTkButton(
             btns,
-            text="İptal",
+            text=tr("Cancel", "İptal"),
             width=100,
             height=36,
             fg_color=THEME["bg_elevated"],
@@ -2163,7 +2247,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
 
         ctk.CTkButton(
             btns,
-            text="▶ Başlat",
+            text=tr("▶ Start", "▶ Başlat"),
             width=140,
             height=36,
             fg_color=THEME["green"],
@@ -2222,7 +2306,7 @@ class LaunchBotDialog(ctk.CTkToplevel):
         ).pack(side="left", fill="x", expand=True, padx=(0, 8))
         ctk.CTkButton(
             row,
-            text="Gözat",
+            text=tr("Browse", "Gözat"),
             width=76,
             height=34,
             fg_color=THEME["bg_elevated"],
@@ -2270,8 +2354,11 @@ class LaunchBotDialog(ctk.CTkToplevel):
     def _browse_script(self) -> None:
         path = filedialog.askopenfilename(
             parent=self,
-            title="Python Betiği Seç",
-            filetypes=[("Python Dosyaları", "*.py *.pyw"), ("Tüm Dosyalar", "*.*")],
+            title=tr("Select Python script", "Python Betiği Seç"),
+            filetypes=[
+                (tr("Python files", "Python Dosyaları"), "*.py *.pyw"),
+                (tr("All files", "Tüm Dosyalar"), "*.*"),
+            ],
         )
         if path:
             self.script_var.set(path)
@@ -2281,15 +2368,20 @@ class LaunchBotDialog(ctk.CTkToplevel):
             self.py_var.set(find_project_python(path, windowless=self.bg_var.get()))
 
     def _browse_cwd(self) -> None:
-        folder = filedialog.askdirectory(parent=self, title="Çalışma Klasörü Seç")
+        folder = filedialog.askdirectory(
+            parent=self, title=tr("Select working directory", "Çalışma Klasörü Seç")
+        )
         if folder:
             self.cwd_var.set(folder)
 
     def _browse_python(self) -> None:
         path = filedialog.askopenfilename(
             parent=self,
-            title="Python Yorumlayıcısı Seç",
-            filetypes=[("Çalıştırılabilir", "*.exe"), ("Tüm Dosyalar", "*.*")],
+            title=tr("Select Python interpreter", "Python Yorumlayıcısı Seç"),
+            filetypes=[
+                (tr("Executable", "Çalıştırılabilir"), "*.exe"),
+                (tr("All files", "Tüm Dosyalar"), "*.*"),
+            ],
         )
         if path:
             self.py_var.set(path)
@@ -2311,16 +2403,19 @@ class LaunchBotDialog(ctk.CTkToplevel):
         script = self.script_var.get().strip()
         if not script or not os.path.isfile(script) or Path(script).suffix.lower() not in (".py", ".pyw"):
             messagebox.showwarning(
-                "Eksik Dosya",
-                "Lütfen geçerli bir .py veya .pyw dosyası seçin.",
+                tr("Missing file", "Eksik Dosya"),
+                tr("Select a valid .py or .pyw file.", "Lütfen geçerli bir .py veya .pyw dosyası seçin."),
                 parent=self,
             )
             return
         exe = self.py_var.get().strip() or find_project_python(script, self.bg_var.get())
         if not exe or not os.path.isfile(exe) or is_reader(exe):
             messagebox.showwarning(
-                "Python yorumlayıcısı",
-                "Bir Python kurulumu bulunamadı. Yorumlayıcı alanından python.exe seçin.",
+                tr("Python interpreter", "Python yorumlayıcısı"),
+                tr(
+                    "No Python installation found. Choose python.exe in the interpreter field.",
+                    "Bir Python kurulumu bulunamadı. Yorumlayıcı alanından python.exe seçin.",
+                ),
                 parent=self,
             )
             return
@@ -2402,7 +2497,7 @@ class PyReaderApp(ctk.CTk):
         self._sort_col = self.settings.sort_col
         self._sort_reverse = self.settings.sort_reverse
         self._search_query = ""
-        self._category_filter = "Tümü"
+        self._category_filter = tr("All", "Tümü")
         self._auto_refresh_var = tk.BooleanVar(value=self.settings.auto_refresh)
         self._hide_launchers_var = tk.BooleanVar(value=self.settings.hide_launchers)
         self._inspector_visible = self.settings.show_inspector
@@ -2420,7 +2515,8 @@ class PyReaderApp(ctk.CTk):
 
         # Başlangıç logu
         self._push_event(
-            "action", f"{APP_NAME} v{APP_VERSION} başlatıldı (Çekirdek: {self.engine._logical_cpus})."
+            "action",
+            f"{APP_NAME} v{APP_VERSION}{tr(' started (cores: ', ' başlatıldı (Çekirdek: ')}{self.engine._logical_cpus}).",
         )
 
         # Kapanış yakalayıcı
@@ -2466,6 +2562,21 @@ class PyReaderApp(ctk.CTk):
         self._build_main_workspace()  # Row 3
         self._build_bottom_bar()  # Row 4
 
+    def _select_language(self, label):
+        try:
+            save_language(OPTIONS[label])
+        except OSError as error:
+            self.language_menu.set(next(k for k, v in OPTIONS.items() if v == read_language()))
+            messagebox.showerror("PyReader", str(error), parent=self)
+            return
+        messagebox.showinfo(
+            "PyReader",
+            "Language saved. Reopen PyReader to apply it."
+            if label == "English"
+            else "Dil kaydedildi. Uygulamak için PyReader’ı kapatıp yeniden açın.",
+            parent=self,
+        )
+
     def _build_header(self):
         header = ctk.CTkFrame(self, fg_color=THEME["bg_app"], corner_radius=0)
         header.grid(row=0, column=0, sticky="ew", padx=18, pady=(13, 12))
@@ -2484,7 +2595,7 @@ class PyReaderApp(ctk.CTk):
         live = self.settings.auto_refresh
         self.live_pill = ctk.CTkLabel(
             top,
-            text="●  CANLI" if live else "●  MANUEL",
+            text=tr("●  LIVE", "●  CANLI") if live else tr("●  MANUAL", "●  MANUEL"),
             fg_color=THEME["green_dim"] if live else THEME["yellow_dim"],
             text_color=THEME["green"] if live else THEME["yellow"],
             height=21,
@@ -2492,10 +2603,25 @@ class PyReaderApp(ctk.CTk):
             corner_radius=10,
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
         )
-        self.live_pill.pack(side="left", padx=(10, 0), pady=(4, 0))
+        self.live_pill.pack(side="left", padx=(8, 0), pady=(4, 0))
+        self.language_menu = ctk.CTkOptionMenu(
+            top,
+            values=list(OPTIONS),
+            width=80,
+            height=23,
+            command=self._select_language,
+            fg_color=THEME["bg_surface"],
+            button_color=THEME["bg_surface"],
+            button_hover_color=THEME["bg_hover"],
+            text_color=THEME["text_dim"],
+            dropdown_fg_color=THEME["bg_panel"],
+            font=ctk.CTkFont("Segoe UI", 11),
+        )
+        self.language_menu.set(next(k for k, v in OPTIONS.items() if v == LANGUAGE))
+        self.language_menu.pack(side="left", padx=(6, 0), pady=(4, 0))
         ctk.CTkLabel(
             column,
-            text="Python süreç ve bot yöneticisi",
+            text=tr("Python process and bot manager", "Python süreç ve bot yöneticisi"),
             height=19,
             font=ctk.CTkFont("Segoe UI", 12),
             text_color=THEME["text_muted"],
@@ -2524,8 +2650,10 @@ class PyReaderApp(ctk.CTk):
             sw.pack(side="left", padx=(0, 12))
             return sw
 
-        self.motion_switch = switch("Animasyon", self.motion_var, self.player.toggle)
-        self.auto_switch = switch("Otomatik", self._auto_refresh_var, self._on_auto_refresh_toggle)
+        self.motion_switch = switch(tr("Animation", "Animasyon"), self.motion_var, self.player.toggle)
+        self.auto_switch = switch(
+            tr("Auto", "Otomatik"), self._auto_refresh_var, self._on_auto_refresh_toggle
+        )
         self.interval_menu = ctk.CTkOptionMenu(
             controls,
             width=75,
@@ -2542,7 +2670,8 @@ class PyReaderApp(ctk.CTk):
         )
         self.interval_menu.set(
             next(
-                (k for k, v in REFRESH_OPTIONS.items() if v == self.settings.refresh_interval_ms), "2 sn"
+                (k for k, v in REFRESH_OPTIONS.items() if v == self.settings.refresh_interval_ms),
+                tr("2 s", "2 sn"),
             )
         )
         self.interval_menu.pack(side="left", padx=(0, 5))
@@ -2566,18 +2695,22 @@ class PyReaderApp(ctk.CTk):
             btn.pack(side="left", padx=(8, 0))
             return btn
 
-        self.refresh_btn = button("Yenile", "refresh", 86, self._manual_refresh)
-        self.export_btn = button("Dışa aktar", "download", 107, self._export_snapshot)
-        self.launch_btn = button("Bot başlat", "plus", 107, self._open_launch_dialog)
-        self.hub_btn = button("Bot merkezi", "panel", 120, self.open_hub, True)
+        self.refresh_btn = button(tr("Refresh", "Yenile"), "refresh", 86, self._manual_refresh)
+        self.export_btn = button(tr("Export", "Dışa aktar"), "download", 107, self._export_snapshot)
+        self.launch_btn = button(tr("Launch bot", "Bot başlat"), "plus", 107, self._open_launch_dialog)
+        self.hub_btn = button(tr("Bot center", "Bot merkezi"), "panel", 120, self.open_hub, True)
 
         def adapt(event):
             compact = event.width / self._get_window_scaling() < 1050
             if getattr(self, "_compact", None) == compact:
                 return
             self._compact = compact
-            self.refresh_btn.configure(width=38 if compact else 86, text="" if compact else "Yenile")
-            self.export_btn.configure(width=38 if compact else 107, text="" if compact else "Dışa aktar")
+            self.refresh_btn.configure(
+                width=38 if compact else 86, text="" if compact else tr("Refresh", "Yenile")
+            )
+            self.export_btn.configure(
+                width=38 if compact else 107, text="" if compact else tr("Export", "Dışa aktar")
+            )
 
         header.bind("<Configure>", adapt, add="+")
 
@@ -2588,10 +2721,10 @@ class PyReaderApp(ctk.CTk):
             strip.grid_columnconfigure(i, weight=1, uniform="metrics")
         for i, (name, caption, accent) in enumerate(
             (
-                ("count", "Python süreçleri", THEME["blue"]),
-                ("ram", "Toplam RAM", THEME["lavender"]),
-                ("cpu", "Toplam CPU", THEME["teal"]),
-                ("graph", "Kaynak geçmişi", THEME["text_dim"]),
+                ("count", tr("Python processes", "Python süreçleri"), THEME["blue"]),
+                ("ram", tr("Total RAM", "Toplam RAM"), THEME["lavender"]),
+                ("cpu", tr("Total CPU", "Toplam CPU"), THEME["teal"]),
+                ("graph", tr("Resource history", "Kaynak geçmişi"), THEME["text_dim"]),
             )
         ):
             card = ctk.CTkFrame(
@@ -2632,7 +2765,7 @@ class PyReaderApp(ctk.CTk):
             self.player.mount(card, i + 1).place(relx=0.964, rely=0.405, anchor="e")
             sub = ctk.CTkLabel(
                 card,
-                text="Taranıyor…",
+                text=tr("Scanning…", "Taranıyor…"),
                 height=18,
                 font=ctk.CTkFont("Segoe UI", 11),
                 text_color=THEME["text_muted"],
@@ -2675,7 +2808,10 @@ class PyReaderApp(ctk.CTk):
 
         self.search_entry = ctk.CTkEntry(
             search_wrap,
-            placeholder_text="Betik, PID, ortam veya grup ara…   Ctrl+F",
+            placeholder_text=tr(
+                "Search script, PID, environment or group…   Ctrl+F",
+                "Betik, PID, ortam veya grup ara…   Ctrl+F",
+            ),
             fg_color="transparent",
             border_width=0,
             text_color=THEME["text"],
@@ -2715,7 +2851,7 @@ class PyReaderApp(ctk.CTk):
             font=ctk.CTkFont("Segoe UI", 11, "bold"),
             command=self._on_category_change,
         )
-        self.filter_segment.set("Tümü")
+        self.filter_segment.set(tr("All", "Tümü"))
         self.filter_segment.grid(row=0, column=1, padx=(0, 10))
 
         # Başlatıcıları gizle & detay paneli düğmesi
@@ -2724,7 +2860,7 @@ class PyReaderApp(ctk.CTk):
 
         self.groups = ctk.CTkOptionMenu(
             right_opts,
-            values=["Tüm gruplar"],
+            values=[tr("All groups", "Tüm gruplar")],
             width=135,
             height=34,
             fg_color=THEME["bg_panel"],
@@ -2735,7 +2871,7 @@ class PyReaderApp(ctk.CTk):
         self.groups.pack(side="left", padx=(0, 10))
         ctk.CTkCheckBox(
             right_opts,
-            text="Başlatıcıları gizle",
+            text=tr("Hide launchers", "Başlatıcıları gizle"),
             variable=self._hide_launchers_var,
             command=self._on_hide_launchers_toggle,
             font=ctk.CTkFont("Segoe UI", 11),
@@ -2749,7 +2885,7 @@ class PyReaderApp(ctk.CTk):
 
         self.inspector_toggle_btn = ctk.CTkButton(
             right_opts,
-            text="Detaylar",
+            text=tr("Details", "Detaylar"),
             image=icon("panel"),
             width=96,
             height=34,
@@ -2790,21 +2926,24 @@ class PyReaderApp(ctk.CTk):
         self.empty_overlay = ctk.CTkFrame(table_card, fg_color=THEME["bg_surface"], corner_radius=8)
         self.empty_title = ctk.CTkLabel(
             self.empty_overlay,
-            text="Çalışan Python süreci bulunamadı",
+            text=tr("No Python processes found", "Çalışan Python süreci bulunamadı"),
             font=ctk.CTkFont("Segoe UI", 15, "bold"),
             text_color=THEME["text_dim"],
         )
         self.empty_title.pack(pady=(24, 4))
         self.empty_sub = ctk.CTkLabel(
             self.empty_overlay,
-            text="Yeni bir Python botu başlatabilir veya aktif filtreleri temizleyebilirsiniz.",
+            text=tr(
+                "Launch a Python bot or clear your filters.",
+                "Yeni bir Python botu başlatabilir veya aktif filtreleri temizleyebilirsiniz.",
+            ),
             font=ctk.CTkFont("Segoe UI", 11),
             text_color=THEME["text_muted"],
         )
         self.empty_sub.pack(pady=(0, 14))
         self.empty_action_btn = ctk.CTkButton(
             self.empty_overlay,
-            text="+ Bot Başlat",
+            text=tr("+ Launch bot", "+ Bot Başlat"),
             width=130,
             height=34,
             fg_color=THEME["blue"],
@@ -2849,9 +2988,9 @@ class PyReaderApp(ctk.CTk):
         )
         self.inspector_tabs.grid(row=0, column=0, sticky="nsew", padx=8, pady=(4, 8))
 
-        tab_genel = self.inspector_tabs.add("Genel")
-        tab_net = self.inspector_tabs.add("Alt süreçler ve ağ")
-        tab_log = self.inspector_tabs.add("Günlük")
+        tab_genel = self.inspector_tabs.add(tr("General", "Genel"))
+        tab_net = self.inspector_tabs.add(tr("Children and network", "Alt süreçler ve ağ"))
+        tab_log = self.inspector_tabs.add(tr("Log", "Günlük"))
 
         self._build_inspector_general(tab_genel)
         self._build_inspector_children_net(tab_net)
@@ -2876,20 +3015,27 @@ class PyReaderApp(ctk.CTk):
         self.mascot.grid(row=1, column=0)
         ctk.CTkLabel(
             self.insp_placeholder,
-            text="Süreç inceleyici",
+            text=tr("Process inspector", "Süreç inceleyici"),
             height=30,
             font=ctk.CTkFont("Segoe UI", 19, "bold"),
             text_color=THEME["text"],
         ).grid(row=2, column=0, pady=(5, 1))
         ctk.CTkLabel(
             self.insp_placeholder,
-            text="Kaynak kullanımını ve bağlantıları görmek\niçin listeden bir süreç seçin.",
+            text=tr(
+                "Select a process to see resource usage\nand network connections.",
+                "Kaynak kullanımını ve bağlantıları görmek\niçin listeden bir süreç seçin.",
+            ),
             font=ctk.CTkFont("Segoe UI", 13),
             text_color=THEME["text_muted"],
             justify="center",
         ).grid(row=3, column=0, pady=(2, 6))
         self.keys = ctk.CTkFrame(self.insp_placeholder, fg_color="transparent")
-        for key, desc in (("Ctrl + F", "Ara"), ("F5", "Yenile"), ("Sağ tık", "İşlemler")):
+        for key, desc in (
+            ("Ctrl + F", tr("Search", "Ara")),
+            ("F5", tr("Refresh", "Yenile")),
+            (tr("Right-click", "Sağ tık"), tr("Actions", "İşlemler")),
+        ):
             ctk.CTkLabel(
                 self.keys,
                 text=key,
@@ -2946,7 +3092,7 @@ class PyReaderApp(ctk.CTk):
         self.insp_name_lbl.pack(fill="x", padx=12, pady=(8, 2))
         self.insp_group = ctk.CTkButton(
             top_box,
-            text="Bot merkezi",
+            text=tr("Bot center", "Bot merkezi"),
             height=25,
             anchor="w",
             fg_color=THEME["blue_dim"],
@@ -2960,7 +3106,7 @@ class PyReaderApp(ctk.CTk):
         meta_row.pack(fill="x", padx=12, pady=(0, 8))
         self.insp_status_pill = ctk.CTkLabel(
             meta_row,
-            text="Çalışıyor",
+            text=tr("Running", "Çalışıyor"),
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
             text_color=THEME["green"],
             fg_color=THEME["green_dim"],
@@ -2985,7 +3131,7 @@ class PyReaderApp(ctk.CTk):
 
         self.insp_restart_btn = ctk.CTkButton(
             quick,
-            text="Yeniden başlat",
+            text=tr("Restart", "Yeniden başlat"),
             width=1,
             height=29,
             fg_color=THEME["bg_elevated"],
@@ -2998,7 +3144,7 @@ class PyReaderApp(ctk.CTk):
 
         self.insp_pause_btn = ctk.CTkButton(
             quick,
-            text="Duraklat",
+            text=tr("Pause", "Duraklat"),
             width=1,
             height=29,
             fg_color=THEME["bg_elevated"],
@@ -3011,7 +3157,7 @@ class PyReaderApp(ctk.CTk):
 
         self.insp_folder_btn = ctk.CTkButton(
             quick,
-            text="Konum",
+            text=tr("Location", "Konum"),
             width=1,
             height=29,
             fg_color=THEME["bg_elevated"],
@@ -3024,7 +3170,7 @@ class PyReaderApp(ctk.CTk):
 
         self.insp_copy_btn = ctk.CTkButton(
             quick,
-            text="Kopyala",
+            text=tr("Copy", "Kopyala"),
             width=1,
             height=29,
             fg_color=THEME["bg_elevated"],
@@ -3064,10 +3210,10 @@ class PyReaderApp(ctk.CTk):
         stat_defs = [
             ("cpu", "CPU", 0, 0, THEME["teal"]),
             ("ram", "RAM (RSS)", 0, 1, THEME["lavender"]),
-            ("private", "Özel Bellek", 0, 2, THEME["mauve"]),
-            ("threads", "İş Parçacığı", 1, 0, THEME["blue"]),
-            ("handles", "Tanıtıcı", 1, 1, THEME["text"]),
-            ("priority", "Öncelik", 1, 2, THEME["yellow"]),
+            ("private", tr("Private memory", "Özel Bellek"), 0, 2, THEME["mauve"]),
+            ("threads", tr("Threads", "İş Parçacığı"), 1, 0, THEME["blue"]),
+            ("handles", tr("Handles", "Tanıtıcı"), 1, 1, THEME["text"]),
+            ("priority", tr("Priority", "Öncelik"), 1, 2, THEME["yellow"]),
         ]
         for key, label, r, c, color in stat_defs:
             tile = ctk.CTkFrame(
@@ -3110,14 +3256,14 @@ class PyReaderApp(ctk.CTk):
         info_card.pack(fill="x", pady=(0, 6))
         self._info_labels: dict[str, ctk.CTkLabel] = {}
         for key, title in (
-            ("env", "Ortam"),
-            ("started", "Başlangıç"),
-            ("uptime", "Çalışma Süresi"),
-            ("parent", "Üst Süreç"),
-            ("io", "Disk G/Ç"),
-            ("script", "Betik Yolu"),
-            ("cwd", "Çalışma Dizini"),
-            ("exe", "Yorumlayıcı"),
+            ("env", tr("Environment", "Ortam")),
+            ("started", tr("Started", "Başlangıç")),
+            ("uptime", tr("Uptime", "Çalışma Süresi")),
+            ("parent", tr("Parent process", "Üst Süreç")),
+            ("io", tr("Disk I/O", "Disk G/Ç")),
+            ("script", tr("Script path", "Betik Yolu")),
+            ("cwd", tr("Working directory", "Çalışma Dizini")),
+            ("exe", tr("Interpreter", "Yorumlayıcı")),
         ):
             row = ctk.CTkFrame(info_card, fg_color="transparent")
             row.pack(fill="x", padx=10, pady=2)
@@ -3145,7 +3291,7 @@ class PyReaderApp(ctk.CTk):
         # Tam komut satırı kutusu
         ctk.CTkLabel(
             self.insp_scroll,
-            text="TAM KOMUT SATIRI",
+            text=tr("FULL COMMAND LINE", "TAM KOMUT SATIRI"),
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
             text_color=THEME["text_muted"],
             anchor="w",
@@ -3171,7 +3317,7 @@ class PyReaderApp(ctk.CTk):
 
         self.children_header = ctk.CTkLabel(
             parent,
-            text="ALT SÜREÇLER (0)",
+            text=tr("CHILD PROCESSES (0)", "ALT SÜREÇLER (0)"),
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
             text_color=THEME["blue"],
             anchor="w",
@@ -3193,7 +3339,7 @@ class PyReaderApp(ctk.CTk):
 
         self.conn_header = ctk.CTkLabel(
             parent,
-            text="AĞ BAĞLANTILARI (0)",
+            text=tr("NETWORK CONNECTIONS (0)", "AĞ BAĞLANTILARI (0)"),
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
             text_color=THEME["teal"],
             anchor="w",
@@ -3221,13 +3367,13 @@ class PyReaderApp(ctk.CTk):
         top.grid(row=0, column=0, sticky="ew", padx=2, pady=(4, 6))
         ctk.CTkLabel(
             top,
-            text="CANLI OLAY GÜNLÜĞÜ",
+            text=tr("LIVE EVENT LOG", "CANLI OLAY GÜNLÜĞÜ"),
             font=ctk.CTkFont("Segoe UI", 10, "bold"),
             text_color=THEME["mauve"],
         ).pack(side="left", padx=2)
         ctk.CTkButton(
             top,
-            text="Temizle",
+            text=tr("Clear", "Temizle"),
             width=68,
             height=24,
             fg_color=THEME["bg_elevated"],
@@ -3269,7 +3415,7 @@ class PyReaderApp(ctk.CTk):
 
         self.tray_btn = ctk.CTkButton(
             left,
-            text="Tepsiye al",
+            text=tr("Hide to tray", "Tepsiye al"),
             width=82,
             height=32,
             corner_radius=8,
@@ -3280,7 +3426,7 @@ class PyReaderApp(ctk.CTk):
         self.tray_btn.pack(side="left", padx=(0, 12))
         self.summary_lbl = ctk.CTkLabel(
             left,
-            text="Gösterilen: 0 • Seçili: 0",
+            text=tr("Showing 0 • Selected 0", "Gösterilen: 0 • Seçili: 0"),
             font=ctk.CTkFont("Segoe UI", 11, "bold"),
             text_color=THEME["text_dim"],
         )
@@ -3306,7 +3452,7 @@ class PyReaderApp(ctk.CTk):
 
         self.btn_restart = ctk.CTkButton(
             actions,
-            text="Yeniden başlat",
+            text=tr("Restart", "Yeniden başlat"),
             image=icon("refresh", THEME["blue"], 15),
             width=126,
             height=34,
@@ -3323,7 +3469,7 @@ class PyReaderApp(ctk.CTk):
 
         self.btn_terminate = ctk.CTkButton(
             actions,
-            text="Seçileni kapat",
+            text=tr("End selected", "Seçileni kapat"),
             image=icon("stop", THEME["red"], 15),
             width=128,
             height=34,
@@ -3339,7 +3485,7 @@ class PyReaderApp(ctk.CTk):
 
         self.btn_force_tree = ctk.CTkButton(
             actions,
-            text="Altlarıyla zorla kapat",
+            text=tr("Force quit tree", "Altlarıyla zorla kapat"),
             image=icon("tree", THEME["red"], 15),
             width=118,
             height=34,
@@ -3357,7 +3503,7 @@ class PyReaderApp(ctk.CTk):
 
         self.btn_kill_all = ctk.CTkButton(
             actions,
-            text="Tümünü kapat",
+            text=tr("End all", "Tümünü kapat"),
             width=112,
             height=34,
             fg_color=THEME["bg_elevated"],
@@ -3383,15 +3529,28 @@ class PyReaderApp(ctk.CTk):
             "font": ("Segoe UI", 10),
         }
         self.context_menu = tk.Menu(self, **menu_cfg)
-        self.context_menu.add_command(label="Bot merkezinde aç", command=lambda: self.open_hub(True))
-        self.context_menu.add_command(label="↻  Yeniden Başlat", command=self._restart_selected)
         self.context_menu.add_command(
-            label="⏸  Duraklat / Devam Ettir", command=self._toggle_pause_selected
+            label=tr("Open in bot center", "Bot merkezinde aç"), command=lambda: self.open_hub(True)
+        )
+        self.context_menu.add_command(
+            label=tr("↻  Restart", "↻  Yeniden Başlat"), command=self._restart_selected
+        )
+        self.context_menu.add_command(
+            label=tr("⏸  Pause / Resume", "⏸  Duraklat / Devam Ettir"),
+            command=self._toggle_pause_selected,
         )
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="📂  Dosya Konumunu Aç", command=self._open_selected_location)
-        self.context_menu.add_command(label="📋  Tam Komutu Kopyala", command=self._copy_selected_command)
-        self.context_menu.add_command(label="🔢  PID Kopyala", command=self._copy_selected_pid)
+        self.context_menu.add_command(
+            label=tr("📂  Open file location", "📂  Dosya Konumunu Aç"),
+            command=self._open_selected_location,
+        )
+        self.context_menu.add_command(
+            label=tr("📋  Copy full command", "📋  Tam Komutu Kopyala"),
+            command=self._copy_selected_command,
+        )
+        self.context_menu.add_command(
+            label=tr("🔢  Copy PID", "🔢  PID Kopyala"), command=self._copy_selected_pid
+        )
 
         if PRIORITY_OPTIONS:
             self.priority_menu = tk.Menu(self.context_menu, **menu_cfg)
@@ -3400,19 +3559,23 @@ class PyReaderApp(ctk.CTk):
                     label=label,
                     command=lambda pval=val: self._set_selected_priority(pval),
                 )
-            self.context_menu.add_cascade(label="⚙  Öncelik Ayarla", menu=self.priority_menu)
+            self.context_menu.add_cascade(
+                label=tr("⚙  Set priority", "⚙  Öncelik Ayarla"), menu=self.priority_menu
+            )
 
         self.context_menu.add_separator()
         self.context_menu.add_command(
-            label="■  Süreci Kapat (Nazik)",
+            label=tr("■  End process", "■  Süreci Kapat (Nazik)"),
             command=lambda: self._kill_selected(force=False, kill_tree=False),
         )
         self.context_menu.add_command(
-            label="⚡  Zorla Kapat (Kill)",
+            label=tr("⚡  Force quit", "⚡  Zorla Kapat (Kill)"),
             command=lambda: self._kill_selected(force=True, kill_tree=False),
         )
         self.context_menu.add_command(
-            label="☠  Süreç Ağacını Kapat (+Alt Süreçler)",
+            label=tr(
+                "☠  End process tree (including children)", "☠  Süreç Ağacını Kapat (+Alt Süreçler)"
+            ),
             command=lambda: self._kill_selected(force=True, kill_tree=True),
         )
 
@@ -3431,16 +3594,16 @@ class PyReaderApp(ctk.CTk):
 
     def record_group(self, rec):
         p = self.fleet.index.get(path_key(rec.script_path))
-        return p.group if p else (Path(rec.script_path).parent.name or "Diğer")
+        return p.group if p else (Path(rec.script_path).parent.name or tr("Other", "Diğer"))
 
     def row_status(self, rec):
         p = self.fleet.index.get(path_key(rec.script_path))
         state = self.fleet.state.get(p.uid) if p else None
         if state and rec.status != "stopped":
             if state[5]:
-                return "Sinyal yok"
+                return tr("No heartbeat", "Sinyal yok")
             if state[6]:
-                return "Uyarı"
+                return tr("Warning", "Uyarı")
         return rec.status_label
 
     def open_hub(self, selected=False):
@@ -3519,7 +3682,7 @@ class PyReaderApp(ctk.CTk):
         if not ok:
             if op == "shutdown":
                 self.fleet.closing = False
-            self._notice("error", value or "İşlem tamamlanamadı.")
+            self._notice("error", value or tr("Action failed.", "İşlem tamamlanamadı."))
             return
         if op == "shutdown":
             self._finish_close()
@@ -3527,13 +3690,17 @@ class PyReaderApp(ctk.CTk):
         if self.hub and self.hub.winfo_exists():
             if op in ("save", "remove"):
                 self.hub.choose(value)
-                self.hub.message("Profil kaydedildi." if value else "Profil kaldırıldı.")
+                self.hub.message(
+                    tr("Profile saved.", "Profil kaydedildi.")
+                    if value
+                    else tr("Profile removed.", "Profil kaldırıldı.")
+                )
             elif op == "read_history":
                 key, points = value
                 if self.hub.last_history == key:
                     self.hub.points = points
                     self.hub.caption.configure(
-                        text=f"{len(points)} örnek   ·   Dakikada bir ölçüm   ·   Yerel saat"
+                        text=f"{len(points)}{tr(' samples   ·   Every minute   ·   Local time', ' örnek   ·   Dakikada bir ölçüm   ·   Yerel saat')}"
                     )
                     self.hub.plot()
             elif op == "clear_history":
@@ -3565,9 +3732,8 @@ class PyReaderApp(ctk.CTk):
         active = sum(bool(rt.proc or rt.next_try) for rt in self.fleet.live.values())
         if active:
             answer = messagebox.askyesnocancel(
-                "PyReader’ı kapat",
-                f"{active} yönetilen profil etkin. Botlar ve alt süreçleri durdurulup çıkılsın mı?\n\n"
-                "Evet  ·  Durdur ve çık\nHayır  ·  Tepside çalışmaya devam et\nİptal  ·  Pencereyi açık tut",
+                tr("Quit PyReader", "PyReader’ı kapat"),
+                f"{active}{tr(' managed profiles active. Stop bots and child processes before quitting?\n\nYes  ·  Stop and quit\nNo  ·  Keep running in the tray\nCancel  ·  Keep the window open', ' yönetilen profil etkin. Botlar ve alt süreçleri durdurulup çıkılsın mı?\n\nEvet  ·  Durdur ve çık\nHayır  ·  Tepside çalışmaya devam et\nİptal  ·  Pencereyi açık tut')}",
                 default=messagebox.CANCEL,
                 parent=self,
             )
@@ -3608,7 +3774,7 @@ class PyReaderApp(ctk.CTk):
             snapshot = self.engine.scan(inspect_pid=inspect_pid, network=network)
             self._result_queue.put(("snapshot", snapshot))
         except Exception as exc:
-            self._result_queue.put(("error", f"Tarama hatası: {exc}"))
+            self._result_queue.put(("error", f"{tr('Scan failed: ', 'Tarama hatası: ')}{exc}"))
         finally:
             restore_priority(priority)
 
@@ -3617,7 +3783,7 @@ class PyReaderApp(ctk.CTk):
             self.winfo_viewable()
             and self._inspector_visible
             and self._inspected_pid
-            and self.inspector_tabs.get() == "Alt süreçler ve ağ"
+            and self.inspector_tabs.get() == tr("Children and network", "Alt süreçler ve ağ")
         ):
             return snapshot
         record = next((r for r in snapshot.records if r.pid == self._inspected_pid), None)
@@ -3651,7 +3817,7 @@ class PyReaderApp(ctk.CTk):
         if (
             not self.winfo_viewable()
             or not self._inspector_visible
-            or self.inspector_tabs.get() != "Alt süreçler ve ağ"
+            or self.inspector_tabs.get() != tr("Children and network", "Alt süreçler ve ağ")
         ):
             return
         r = self._records_by_pid.get(self._inspected_pid)
@@ -3667,8 +3833,13 @@ class PyReaderApp(ctk.CTk):
             self._latest_snapshot = replace(self._latest_snapshot, detail=detail)
             self._refresh_inspector(detail)
         elif not detail:
-            self._set_textbox(self.conn_box, "Bağlantı bilgisi alınamadı.")
-            self._set_textbox(self.children_box, "Alt süreç bilgisi alınamadı.")
+            self._set_textbox(
+                self.conn_box, tr("Network details unavailable.", "Bağlantı bilgisi alınamadı.")
+            )
+            self._set_textbox(
+                self.children_box,
+                tr("Child process details unavailable.", "Alt süreç bilgisi alınamadı."),
+            )
 
     def _poll_results(self) -> None:
         if self._closing:
@@ -3756,7 +3927,7 @@ class PyReaderApp(ctk.CTk):
         configure_changed(self.kpi_count_val, text=str(len(visible_base)))
         configure_changed(
             self.kpi_count_sub,
-            text=f"{bot_count} betik   ·   {mod_count} modül   ·   {other_count} diğer",
+            text=f"{bot_count}{tr(' scripts   ·   ', ' betik   ·   ')}{mod_count}{tr(' modules   ·   ', ' modül   ·   ')}{other_count}{tr(' other', ' diğer')}",
         )
 
         configure_changed(
@@ -3771,8 +3942,7 @@ class PyReaderApp(ctk.CTk):
         configure_changed(
             self.kpi_ram_sub,
             text=(
-                f"Sistem: {format_bytes(snap.system_ram_used)} / "
-                f"{format_bytes(snap.system_ram_total)} (%{snap.system_ram_percent:.0f})"
+                f"{tr('System: ', 'Sistem: ')}{format_bytes(snap.system_ram_used)} / {format_bytes(snap.system_ram_total)} ({percent(snap.system_ram_percent, 0)})"
             ),
         )
 
@@ -3780,7 +3950,7 @@ class PyReaderApp(ctk.CTk):
         self.player.meter(self.kpi_cpu_bar, min(1.0, snap.total_cpu_percent / 100.0))
         configure_changed(
             self.kpi_cpu_sub,
-            text=f"Sistem %{snap.system_cpu_percent:.1f}   ·   {snap.logical_cpus} mantıksal işlemci",
+            text=f"{tr('System ', 'Sistem ')}{percent(snap.system_cpu_percent, 1)}   ·   {snap.logical_cpus}{tr(' logical processors', ' mantıksal işlemci')}",
         )
 
         # Global sparkline
@@ -3810,7 +3980,7 @@ class PyReaderApp(ctk.CTk):
             return
 
         options = [
-            "Tüm gruplar",
+            tr("All groups", "Tüm gruplar"),
             *sorted(
                 {self.record_group(r) for r in self._latest_snapshot.records}
                 | {p.group for p in self.fleet.profiles.values()},
@@ -3829,15 +3999,15 @@ class PyReaderApp(ctk.CTk):
 
         filtered: list[ProcessRecord] = []
         for rec in self._latest_snapshot.records:
-            if group != "Tüm gruplar" and self.record_group(rec) != group:
+            if group != tr("All groups", "Tüm gruplar") and self.record_group(rec) != group:
                 continue
             if hide_stubs and rec.is_launcher_stub:
                 continue
-            if cat == "Bot / Betik" and rec.category != "bot":
+            if cat == tr("Bot / Script", "Bot / Betik") and rec.category != "bot":
                 continue
-            elif cat == "Modül" and rec.category != "module":
+            elif cat == tr("Module", "Modül") and rec.category != "module":
                 continue
-            elif cat == "Diğer" and rec.category != "other":
+            elif cat == tr("Other", "Diğer") and rec.category != "other":
                 continue
 
             if query:
@@ -3857,18 +4027,32 @@ class PyReaderApp(ctk.CTk):
 
         # Boş durum kaplaması
         if not filtered:
-            if query or cat != "Tümü":
-                self.empty_title.configure(text="Filtreyle eşleşen süreç yok")
-                self.empty_sub.configure(
-                    text="Arama terimini değiştirebilir veya filtreyi sıfırlayabilirsiniz."
+            if query or cat != tr("All", "Tümü"):
+                self.empty_title.configure(
+                    text=tr("No matching processes", "Filtreyle eşleşen süreç yok")
                 )
-                self.empty_action_btn.configure(text="Filtreyi Temizle", command=self._reset_filters)
+                self.empty_sub.configure(
+                    text=tr(
+                        "Try a different search or clear the filters.",
+                        "Arama terimini değiştirebilir veya filtreyi sıfırlayabilirsiniz.",
+                    )
+                )
+                self.empty_action_btn.configure(
+                    text=tr("Clear filters", "Filtreyi Temizle"), command=self._reset_filters
+                )
             else:
-                self.empty_title.configure(text="Çalışan Python süreci bulunamadı")
-                self.empty_sub.configure(
-                    text="Yeni bir Python botu başlatmak için aşağıdaki butonu kullanabilirsiniz."
+                self.empty_title.configure(
+                    text=tr("No Python processes found", "Çalışan Python süreci bulunamadı")
                 )
-                self.empty_action_btn.configure(text="+ Bot Başlat", command=self._open_launch_dialog)
+                self.empty_sub.configure(
+                    text=tr(
+                        "Use the button below to launch a Python bot.",
+                        "Yeni bir Python botu başlatmak için aşağıdaki butonu kullanabilirsiniz.",
+                    )
+                )
+                self.empty_action_btn.configure(
+                    text=tr("+ Launch bot", "+ Bot Başlat"), command=self._open_launch_dialog
+                )
             self.empty_overlay.place(relx=0.5, rely=0.5, anchor="center")
         else:
             self.empty_overlay.place_forget()
@@ -3964,7 +4148,7 @@ class PyReaderApp(ctk.CTk):
             return
         self._last_selection = key
         self.summary_lbl.configure(
-            text=f"{shown} / {total} süreç    ·    {sel_txt} seçili    ·    Son ölçüm {moment}"
+            text=f"{shown} / {total}{tr(' processes    ·    ', ' süreç    ·    ')}{sel_txt}{tr(' selected    ·    Last scan ', ' seçili    ·    Son ölçüm ')}{moment}"
         )
 
         has_sel = sel_count > 0
@@ -3972,7 +4156,9 @@ class PyReaderApp(ctk.CTk):
         configure_changed(
             self.btn_terminate,
             state="normal" if has_sel else "disabled",
-            text=f"Seçileni kapat ({sel_count})" if sel_count > 1 else "Seçileni kapat",
+            text=f"{tr('End selected (', 'Seçileni kapat (')}{sel_count})"
+            if sel_count > 1
+            else tr("End selected", "Seçileni kapat"),
         )
         configure_changed(self.btn_force_tree, state="normal" if has_sel else "disabled")
         configure_changed(self.btn_kill_all, state="normal" if shown > 0 else "disabled")
@@ -3988,10 +4174,22 @@ class PyReaderApp(ctk.CTk):
         if rec is None:
             self.insp_scroll.grid_forget()
             self.insp_placeholder.grid(row=0, column=0, sticky="nsew")
-            self._set_textbox(self.children_box, "Bir süreç seçildiğinde alt süreçler burada görünür.")
-            self._set_textbox(self.conn_box, "Bir süreç seçildiğinde ağ bağlantıları burada görünür.")
-            configure_changed(self.children_header, text="ALT SÜREÇLER (0)")
-            configure_changed(self.conn_header, text="AĞ BAĞLANTILARI (0)")
+            self._set_textbox(
+                self.children_box,
+                tr(
+                    "Select a process to see its child processes.",
+                    "Bir süreç seçildiğinde alt süreçler burada görünür.",
+                ),
+            )
+            self._set_textbox(
+                self.conn_box,
+                tr(
+                    "Select a process to see its network connections.",
+                    "Bir süreç seçildiğinde ağ bağlantıları burada görünür.",
+                ),
+            )
+            configure_changed(self.children_header, text=tr("CHILD PROCESSES (0)", "ALT SÜREÇLER (0)"))
+            configure_changed(self.conn_header, text=tr("NETWORK CONNECTIONS (0)", "AĞ BAĞLANTILARI (0)"))
             return
 
         if changed:
@@ -4001,7 +4199,7 @@ class PyReaderApp(ctk.CTk):
         configure_changed(self.insp_name_lbl, text=rec.display_name)
         configure_changed(
             self.insp_group,
-            text=f"Bot merkezi   ›   {self.record_group(rec)[:19]}    ·   +{rec.billed_children} alt",
+            text=f"{tr('Bot center   ›   ', 'Bot merkezi   ›   ')}{self.record_group(rec)[:19]}    ·   +{rec.billed_children} alt",
         )
         child_hint = f"    ·    {rec.children_count} alt" if rec.children_count > 0 else ""
         configure_changed(self.insp_pid_lbl, text=f"PID {rec.pid}{child_hint}")
@@ -4009,11 +4207,11 @@ class PyReaderApp(ctk.CTk):
         if rec.status == "stopped":
             configure_changed(
                 self.insp_status_pill,
-                text="● Duraklatıldı",
+                text=tr("● Paused", "● Duraklatıldı"),
                 text_color=THEME["yellow"],
                 fg_color=THEME["yellow_dim"],
             )
-            configure_changed(self.insp_pause_btn, text="Devam", text_color=THEME["green"])
+            configure_changed(self.insp_pause_btn, text=tr("Resume", "Devam"), text_color=THEME["green"])
         else:
             dot = "○" if rec.is_windowless else "●"
             configure_changed(
@@ -4022,7 +4220,9 @@ class PyReaderApp(ctk.CTk):
                 text_color=THEME["teal"] if rec.is_windowless else THEME["green"],
                 fg_color=THEME["blue_dim"] if rec.is_windowless else THEME["green_dim"],
             )
-            configure_changed(self.insp_pause_btn, text="Duraklat", width=1, text_color=THEME["yellow"])
+            configure_changed(
+                self.insp_pause_btn, text=tr("Pause", "Duraklat"), width=1, text_color=THEME["yellow"]
+            )
 
         # Süreç sparkline
         with self.engine._lock:
@@ -4065,17 +4265,21 @@ class PyReaderApp(ctk.CTk):
 
             if not detail.network:
                 self._set_textbox(
-                    self.insp_cmd_box, f"{rec.name}   ·   {rec.display_name}  (argümanlar gizli)"
+                    self.insp_cmd_box,
+                    f"{rec.name}   ·   {rec.display_name}{tr('  (arguments hidden)', '  (argümanlar gizli)')}",
                 )
-                if self.inspector_tabs.get() == "Alt süreçler ve ağ":
-                    configure_changed(self.children_header, text="ALT SÜREÇLER")
-                    configure_changed(self.conn_header, text="AĞ BAĞLANTILARI")
-                    self._set_textbox(self.children_box, "Yükleniyor…")
-                    self._set_textbox(self.conn_box, "Yükleniyor…")
+                if self.inspector_tabs.get() == tr("Children and network", "Alt süreçler ve ağ"):
+                    configure_changed(self.children_header, text=tr("CHILD PROCESSES", "ALT SÜREÇLER"))
+                    configure_changed(self.conn_header, text=tr("NETWORK CONNECTIONS", "AĞ BAĞLANTILARI"))
+                    self._set_textbox(self.children_box, tr("Loading…", "Yükleniyor…"))
+                    self._set_textbox(self.conn_box, tr("Loading…", "Yükleniyor…"))
                 return
 
             # Alt süreçler sekmesi
-            configure_changed(self.children_header, text=f"ALT SÜREÇLER ({len(detail.children)})")
+            configure_changed(
+                self.children_header,
+                text=f"{tr('CHILD PROCESSES (', 'ALT SÜREÇLER (')}{len(detail.children)})",
+            )
             if detail.children:
                 lines = [
                     f"[{c['pid']:>6}] {c['name']:<20} {c['ram']:>9}  ({c['status']})"
@@ -4083,10 +4287,15 @@ class PyReaderApp(ctk.CTk):
                 ]
                 self._set_textbox(self.children_box, "\n".join(lines))
             else:
-                self._set_textbox(self.children_box, "Bu sürece bağlı alt süreç yok.")
+                self._set_textbox(
+                    self.children_box, tr("No child processes.", "Bu sürece bağlı alt süreç yok.")
+                )
 
             # Ağ bağlantıları sekmesi
-            configure_changed(self.conn_header, text=f"AĞ BAĞLANTILARI ({len(detail.connections)})")
+            configure_changed(
+                self.conn_header,
+                text=f"{tr('NETWORK CONNECTIONS (', 'AĞ BAĞLANTILARI (')}{len(detail.connections)})",
+            )
             if detail.connections:
                 lines = [
                     f"{c['proto']:<3} {c['local']:<21} → {c['remote']:<21} [{c['status']}]"
@@ -4094,16 +4303,22 @@ class PyReaderApp(ctk.CTk):
                 ]
                 self._set_textbox(self.conn_box, "\n".join(lines))
             else:
-                self._set_textbox(self.conn_box, "Aktif TCP/UDP ağ bağlantısı bulunmuyor.")
+                self._set_textbox(
+                    self.conn_box,
+                    tr("No active TCP/UDP connections.", "Aktif TCP/UDP ağ bağlantısı bulunmuyor."),
+                )
         else:
-            configure_changed(self.children_header, text="ALT SÜREÇLER")
-            configure_changed(self.conn_header, text="AĞ BAĞLANTILARI")
-            self._set_textbox(self.children_box, "Yükleniyor…")
-            self._set_textbox(self.conn_box, "Yükleniyor…")
-            configure_changed(self._info_labels["parent"], text="Yükleniyor...")
-            configure_changed(self._info_labels["io"], text="Yükleniyor...")
+            configure_changed(self.children_header, text=tr("CHILD PROCESSES", "ALT SÜREÇLER"))
+            configure_changed(self.conn_header, text=tr("NETWORK CONNECTIONS", "AĞ BAĞLANTILARI"))
+            self._set_textbox(self.children_box, tr("Loading…", "Yükleniyor…"))
+            self._set_textbox(self.conn_box, tr("Loading…", "Yükleniyor…"))
+            configure_changed(self._info_labels["parent"], text=tr("Loading...", "Yükleniyor..."))
+            configure_changed(self._info_labels["io"], text=tr("Loading...", "Yükleniyor..."))
 
-        self._set_textbox(self.insp_cmd_box, f"{rec.name}   ·   {rec.display_name}  (argümanlar gizli)")
+        self._set_textbox(
+            self.insp_cmd_box,
+            f"{rec.name}   ·   {rec.display_name}{tr('  (arguments hidden)', '  (argümanlar gizli)')}",
+        )
 
     @staticmethod
     def _set_textbox(box: ctk.CTkTextbox, content: str) -> None:
@@ -4128,7 +4343,9 @@ class PyReaderApp(ctk.CTk):
     def _render_event_log(self) -> None:
         icons = {"start": "🟢", "exit": "🔴", "action": "🔵", "error": "⚠"}
         lines = [f"[{ev.timestamp}] {icons.get(ev.kind, '•')} {ev.message}" for ev in self._event_log]
-        self._set_textbox(self.log_box, "\n".join(lines) if lines else "Henüz olay kaydı yok.")
+        self._set_textbox(
+            self.log_box, "\n".join(lines) if lines else tr("No events yet.", "Henüz olay kaydı yok.")
+        )
 
     def _clear_event_log(self) -> None:
         self._event_log.clear()
@@ -4156,7 +4373,7 @@ class PyReaderApp(ctk.CTk):
         self._toast_timer_id = self.after(4500, self.toast_lbl.place_forget)
 
     def _manual_refresh(self) -> None:
-        self._show_toast("Süreç listesi yenileniyor...", level="info")
+        self._show_toast(tr("Refreshing processes...", "Süreç listesi yenileniyor..."), level="info")
         self._trigger_scan()
 
     def _on_auto_refresh_toggle(self) -> None:
@@ -4164,12 +4381,12 @@ class PyReaderApp(ctk.CTk):
         self.settings.auto_refresh = active
         if active:
             self.live_pill.configure(
-                text="●  CANLI", text_color=THEME["green"], fg_color=THEME["green_dim"]
+                text=tr("●  LIVE", "●  CANLI"), text_color=THEME["green"], fg_color=THEME["green_dim"]
             )
             self._trigger_scan()
         else:
             self.live_pill.configure(
-                text="●  MANUEL",
+                text=tr("●  MANUAL", "●  MANUEL"),
                 text_color=THEME["yellow"],
                 fg_color=THEME["yellow_dim"],
             )
@@ -4222,11 +4439,11 @@ class PyReaderApp(ctk.CTk):
         self.search_entry.focus_set()
 
     def _reset_filters(self) -> None:
-        self.groups.set("Tüm gruplar")
+        self.groups.set(tr("All groups", "Tüm gruplar"))
         self.search_entry.delete(0, "end")
         self._search_query = ""
-        self._category_filter = "Tümü"
-        self.filter_segment.set("Tümü")
+        self._category_filter = tr("All", "Tümü")
+        self.filter_segment.set(tr("All", "Tümü"))
         self._refresh_table_view()
 
     def _focus_search(self, _event: Any = None) -> str:
@@ -4248,7 +4465,7 @@ class PyReaderApp(ctk.CTk):
     def _on_double_click(self, _event: Any = None) -> None:
         if not self._inspector_visible:
             self._toggle_inspector()
-        self.inspector_tabs.set("Genel")
+        self.inspector_tabs.set(tr("General", "Genel"))
 
     def _on_delete_key(self, _event: Any = None) -> None:
         if self.focus_get() == self.search_entry._entry:
@@ -4279,18 +4496,25 @@ class PyReaderApp(ctk.CTk):
         recs = [self._records_by_pid[p] for p in pids if p in self._records_by_pid]
         items = [f"{r.display_name}  (PID: {r.pid} • {format_bytes(r.tree_ram)})" for r in recs]
 
-        title = "Süreci Zorla Sonlandır" if force else "Süreci Sonlandır"
+        title = (
+            tr("Force quit process", "Süreci Zorla Sonlandır")
+            if force
+            else tr("End process", "Süreci Sonlandır")
+        )
         msg = (
-            f"Seçili {len(recs)} Python süreci sonlandırılacak. Devam etmek istiyor musunuz?"
+            f"{tr('Selected ', 'Seçili ')}{len(recs)}{tr(' Python processes will be stopped. Continue?', ' Python süreci sonlandırılacak. Devam etmek istiyor musunuz?')}"
             if len(recs) > 1
-            else "Seçili Python sürecini sonlandırmak istediğinize emin misiniz?"
+            else tr(
+                "End the selected Python process?",
+                "Seçili Python sürecini sonlandırmak istediğinize emin misiniz?",
+            )
         )
         dlg = ConfirmDialog(
             self,
             title=title,
             message=msg,
             items=items,
-            confirm_text="Zorla Kapat" if force else "Süreci Kapat",
+            confirm_text=tr("Force quit", "Zorla Kapat") if force else tr("End process", "Süreci Kapat"),
             danger=True,
             show_tree_option=True,
             default_tree=kill_tree,
@@ -4300,7 +4524,7 @@ class PyReaderApp(ctk.CTk):
             return
 
         use_tree = dlg.kill_tree_var.get()
-        self._show_toast("Süreç(ler) kapatılıyor...", level="warning")
+        self._show_toast(tr("Stopping processes...", "Süreç(ler) kapatılıyor..."), level="warning")
 
         def worker() -> None:
             self.fleet.intentional_stop(recs, use_tree)
@@ -4309,10 +4533,24 @@ class PyReaderApp(ctk.CTk):
             )
             if errors:
                 self._result_queue.put(
-                    ("action_done", (False, f"{gone} süreç kapatıldı; Hata: {errors[0]}"))
+                    (
+                        "action_done",
+                        (
+                            False,
+                            f"{gone}{tr(' processes stopped. Errors: ', ' süreç kapatıldı; Hata: ')}{errors[0]}",
+                        ),
+                    )
                 )
             else:
-                self._result_queue.put(("action_done", (True, f"{gone} süreç başarıyla sonlandırıldı.")))
+                self._result_queue.put(
+                    (
+                        "action_done",
+                        (
+                            True,
+                            f"{gone}{tr(' processes stopped successfully.', ' süreç başarıyla sonlandırıldı.')}",
+                        ),
+                    )
+                )
 
         self._supervisor.submit(worker)
 
@@ -4323,13 +4561,12 @@ class PyReaderApp(ctk.CTk):
         items = [f"{r.display_name}  (PID: {r.pid} • {format_bytes(r.tree_ram)})" for r in recs]
         dlg = ConfirmDialog(
             self,
-            title="Listedeki Tüm Süreçleri Kapat",
+            title=tr("End all listed processes", "Listedeki Tüm Süreçleri Kapat"),
             message=(
-                f"Şu an tabloda listelenen {len(recs)} Python sürecinin TAMAMI sonlandırılacak. "
-                "Kaydedilmemiş veriler kaybolabilir!"
+                f"{tr('All ', 'Şu an tabloda listelenen ')}{len(recs)}{tr(' listed Python processes will stop. Unsaved work may be lost!', ' Python sürecinin TAMAMI sonlandırılacak. Kaydedilmemiş veriler kaybolabilir!')}"
             ),
             items=items,
-            confirm_text=f"Tümünü Kapat ({len(recs)})",
+            confirm_text=f"{tr('End all (', 'Tümünü Kapat (')}{len(recs)})",
             danger=True,
             show_tree_option=True,
             default_tree=True,
@@ -4340,7 +4577,9 @@ class PyReaderApp(ctk.CTk):
 
         pids = [r.pid for r in recs]
         use_tree = dlg.kill_tree_var.get()
-        self._show_toast(f"{len(pids)} süreç sonlandırılıyor...", level="warning")
+        self._show_toast(
+            f"{len(pids)}{tr(' processes stopping...', ' süreç sonlandırılıyor...')}", level="warning"
+        )
 
         def worker() -> None:
             self.fleet.intentional_stop(recs, use_tree)
@@ -4349,11 +4588,23 @@ class PyReaderApp(ctk.CTk):
             )
             if errors:
                 self._result_queue.put(
-                    ("action_done", (False, f"{gone} süreç kapatıldı; Hata: {errors[0]}"))
+                    (
+                        "action_done",
+                        (
+                            False,
+                            f"{gone}{tr(' processes stopped. Errors: ', ' süreç kapatıldı; Hata: ')}{errors[0]}",
+                        ),
+                    )
                 )
             else:
                 self._result_queue.put(
-                    ("action_done", (True, f"Toplam {gone} süreç başarıyla sonlandırıldı."))
+                    (
+                        "action_done",
+                        (
+                            True,
+                            f"{tr('Total ', 'Toplam ')}{gone}{tr(' processes stopped successfully.', ' süreç başarıyla sonlandırıldı.')}",
+                        ),
+                    )
                 )
 
         self._supervisor.submit(worker)
@@ -4368,10 +4619,13 @@ class PyReaderApp(ctk.CTk):
 
         dlg = ConfirmDialog(
             self,
-            title="Botu Yeniden Başlat",
-            message="Süreç kapatılıp aynı komut satırı ve çalışma diziniyle yeniden başlatılacak:",
+            title=tr("Restart bot", "Botu Yeniden Başlat"),
+            message=tr(
+                "This process will restart with the same command and working directory:",
+                "Süreç kapatılıp aynı komut satırı ve çalışma diziniyle yeniden başlatılacak:",
+            ),
             items=[f"{rec.display_name} (PID: {rec.pid})"],
-            confirm_text="Yeniden başlat",
+            confirm_text=tr("Restart", "Yeniden başlat"),
             danger=False,
         )
         self.wait_window(dlg)
@@ -4386,7 +4640,9 @@ class PyReaderApp(ctk.CTk):
         ):
             self.fleet_action("restart", profile.uid)
             return
-        self._show_toast(f"'{rec.display_name}' yeniden başlatılıyor...", level="info")
+        self._show_toast(
+            f"""'{rec.display_name}{tr("' restarting...", "' yeniden başlatılıyor...")}""", level="info"
+        )
         self._executor.submit(
             lambda: self._result_queue.put(("action_done", self.engine.restart_process(rec)))
         )
@@ -4432,8 +4688,11 @@ class PyReaderApp(ctk.CTk):
         if not pids:
             return
         if not messagebox.askyesno(
-            "Komutu kopyala",
-            "Komut satırı parola veya anahtar içerebilir. Tam komut panoya kopyalansın mı?",
+            tr("Copy command", "Komutu kopyala"),
+            tr(
+                "The command may contain passwords or keys. Copy the full command to the clipboard?",
+                "Komut satırı parola veya anahtar içerebilir. Tam komut panoya kopyalansın mı?",
+            ),
             parent=self,
             default=messagebox.NO,
         ):
@@ -4443,7 +4702,7 @@ class PyReaderApp(ctk.CTk):
             return
         self.clipboard_clear()
         self.clipboard_append("\n".join(lines))
-        self._show_toast("Komut satırı panoya kopyalandı.", level="success")
+        self._show_toast(tr("Command copied.", "Komut satırı panoya kopyalandı."), level="success")
 
     def _copy_selected_pid(self) -> None:
         pids = self._selected_pids()
@@ -4452,14 +4711,17 @@ class PyReaderApp(ctk.CTk):
         text = ", ".join(str(p) for p in pids)
         self.clipboard_clear()
         self.clipboard_append(text)
-        self._show_toast(f"PID panoya kopyalandı: {text}", level="success")
+        self._show_toast(f"{tr('PID copied: ', 'PID panoya kopyalandı: ')}{text}", level="success")
 
     def _open_launch_dialog(self) -> None:
         def handle_launch(
             script_path: str, args: str, cwd: str, background: bool, python_exe: str
         ) -> None:
             self.settings.remember_script(script_path, args, cwd, background, python_exe)
-            self._show_toast(f"'{os.path.basename(script_path)}' başlatılıyor...", level="info")
+            self._show_toast(
+                f"""'{os.path.basename(script_path)}{tr("' starting...", "' başlatılıyor...")}""",
+                level="info",
+            )
             self._executor.submit(
                 lambda: self._result_queue.put(
                     (
@@ -4479,15 +4741,20 @@ class PyReaderApp(ctk.CTk):
 
     def _export_snapshot(self) -> None:
         if not self._filtered_records:
-            self._show_toast("Dışa aktarılacak süreç bulunamadı.", level="warning")
+            self._show_toast(
+                tr("No processes to export.", "Dışa aktarılacak süreç bulunamadı."), level="warning"
+            )
             return
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         path = filedialog.asksaveasfilename(
             parent=self,
-            title="Süreç Listesini Dışa Aktar",
+            title=tr("Export process list", "Süreç Listesini Dışa Aktar"),
             initialfile=f"pyreader_surecler_{stamp}.csv",
             defaultextension=".csv",
-            filetypes=[("CSV Dosyası", "*.csv"), ("JSON Dosyası", "*.json")],
+            filetypes=[
+                (tr("CSV file", "CSV Dosyası"), "*.csv"),
+                (tr("JSON file", "JSON Dosyası"), "*.json"),
+            ],
         )
         if not path:
             return
@@ -4500,10 +4767,12 @@ class PyReaderApp(ctk.CTk):
                     writer = csv.DictWriter(fp, fieldnames=list(rows[0].keys()))
                     writer.writeheader()
                     writer.writerows(rows)
-            self._show_toast(f"Dışa aktarıldı: {os.path.basename(path)}", level="success")
-            self._push_event("action", "Liste dışa aktarıldı.")
+            self._show_toast(
+                f"{tr('Exported: ', 'Dışa aktarıldı: ')}{os.path.basename(path)}", level="success"
+            )
+            self._push_event("action", tr("List exported.", "Liste dışa aktarıldı."))
         except Exception as exc:
-            self._show_toast(f"Dışa aktarma hatası: {exc}", level="error")
+            self._show_toast(f"{tr('Export failed: ', 'Dışa aktarma hatası: ')}{exc}", level="error")
 
     # -------------------------------------------------------------------------
     # KAPANIŞ
@@ -4571,7 +4840,13 @@ def main() -> None:
         handle = mutex(None, False, r"Local\PyReader.BotManager.4")
         if not handle or ctypes.get_last_error() == 183:
             ctypes.windll.user32.MessageBoxW(
-                None, "PyReader zaten açık olabilir. Bildirim alanını kontrol edin.", "PyReader", 64
+                None,
+                tr(
+                    "PyReader may already be running. Check the notification area.",
+                    "PyReader zaten açık olabilir. Bildirim alanını kontrol edin.",
+                ),
+                "PyReader",
+                64,
             )
             return
     app = PyReaderApp()

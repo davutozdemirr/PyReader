@@ -11,6 +11,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 import render
 
+lang = sys.argv[1] if len(sys.argv) > 1 else "en"
+assert lang in ("en", "tr")
+folder = root / "docs/media" / lang
+folder.mkdir(exist_ok=True)
 w, h = 1120, 328
 paper = Image.new("RGB", (w, h), "#111a29")
 d = ImageDraw.Draw(paper)
@@ -28,13 +32,19 @@ for x0, y0, j in [(547, 84, 1), (496, 284, -1), (905, 270, -1), (950, 45, 1)]:
     d.line((x0, y0, x0 + 83, y0, x0 + 114, y0 + 31 * j, x0 + 205, y0 + 31 * j), fill="#274468", width=2)
     d.ellipse((x0 - 3, y0 - 3, x0 + 3, y0 + 3), fill="#4980bd")
 d.rounded_rectangle((49, 45, 60, 56), 5, fill="#55e4ce")
-d.text((74, 51), "WINDOWS  /  PYTHON  /  v4.1", font=font(20, "consolab"), fill="#84b9f7", anchor="lm")
+d.text((74, 51), "WINDOWS  /  PYTHON  /  v4.2", font=font(20, "consolab"), fill="#84b9f7", anchor="lm")
 d.text((44, 144), "PyReader", font=font(90, "segoeuib"), fill="#f3f7ff", anchor="lm")
 d.rounded_rectangle((452, 164, 495, 172), 3, fill="#54e3d1")
-d.text((49, 221), "Python süreç ve bot yöneticisi", font=font(31, "seguisb"), fill="#b6cef6", anchor="lm")
+d.text(
+    (49, 221),
+    "Python process and bot manager" if lang == "en" else "Python süreç ve bot yöneticisi",
+    font=font(31, "seguisb"),
+    fill="#b6cef6",
+    anchor="lm",
+)
 d.text(
     (51, 271),
-    "İzle    /    Grupla    /    Zamanla",
+    "Monitor    /    Group    /    Schedule" if lang == "en" else "İzle    /    Grupla    /    Zamanla",
     font=font(21, "segoeui"),
     fill="#85a2c8",
     anchor="lm",
@@ -68,7 +78,7 @@ pic = frame(7)
 palette = pic.quantize(colors=255, method=Image.Quantize.MEDIANCUT)
 seq = [frame(i).quantize(palette=palette, dither=Image.Dither.NONE) for i in range(120)]
 seq[0].save(
-    "docs/media/pyreader.gif",
+    folder / "pyreader.gif",
     save_all=True,
     append_images=seq[1:],
     loop=0,
@@ -76,4 +86,4 @@ seq[0].save(
     disposal=1,
     optimize=True,
 )
-print(Path("docs/media/pyreader.gif").stat().st_size)
+print(Path(folder / "pyreader.gif").stat().st_size)

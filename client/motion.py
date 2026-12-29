@@ -16,6 +16,7 @@ from zipfile import ZIP_STORED, ZipFile
 from zlib import crc32
 
 import lz4.block
+from language import tr
 from PIL import Image, ImageTk
 from playback import Playback
 
@@ -40,7 +41,7 @@ class FramePack:
                         or item.extra
                         or item.file_size > 512 * 1024
                     ):
-                        raise ValueError("Beklenmeyen model biçimi")
+                        raise ValueError(tr("Unexpected model format", "Beklenmeyen model biçimi"))
                     # The renderer writes a 30-byte local header and a numeric ASCII name.
                     offset = item.header_offset + 30 + len(item.filename.encode("ascii"))
                     index[item.filename] = (offset, item.file_size, item.CRC)
@@ -53,7 +54,7 @@ class FramePack:
             self.file.seek(offset)
         block = self.file.read(count)
         if len(block) != count or crc32(block) != checksum:
-            raise ValueError("Model karesi bozuk")
+            raise ValueError(tr("Invalid frame data", "Model karesi bozuk"))
         return block
 
     def close(self):
@@ -232,7 +233,7 @@ class ModelPlayer:
                 result = self.backend.run()
                 if not result or self.stopped.is_set():
                     return
-                self.backend_error = f"Çizim hatası ({result})"
+                self.backend_error = f"{tr('Rendering error (', 'Çizim hatası (')}{result})"
             except (OSError, AttributeError, KeyError) as exc:
                 self.backend_error = str(exc)
             self.backend = None
@@ -308,7 +309,7 @@ class ModelPlayer:
                 misses = slow_draws = draws = 0
             consecutive_failures = 0 if any_drawn else consecutive_failures + 1
             if consecutive_failures >= 5:
-                raise OSError("Windows çizim yüzeyi alınamadı")
+                raise OSError(tr("Windows drawing surface unavailable", "Windows çizim yüzeyi alınamadı"))
 
     def meter(self, bar, value):
         if not self.enabled or not self.root.winfo_viewable():

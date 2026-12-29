@@ -2,6 +2,8 @@
 
 import uuid
 
+from language import tr
+
 
 class Tray:
     def __init__(self, app, icon):
@@ -56,7 +58,14 @@ class Tray:
         elif l == c.WM_RBUTTONUP:
             menu = g.CreatePopupMenu()
             try:
-                for i, title in enumerate(("PyReader'ı göster", "Bot merkezi", "Çıkış"), 1):
+                for i, title in enumerate(
+                    (
+                        tr("Show PyReader", "PyReader'ı göster"),
+                        tr("Bot center", "Bot merkezi"),
+                        tr("Quit", "Çıkış"),
+                    ),
+                    1,
+                ):
                     g.AppendMenu(menu, c.MF_STRING, i, title)
                 try:
                     g.SetForegroundWindow(h)
@@ -94,7 +103,9 @@ class Tray:
             self.app.withdraw()
         except Exception:
             self.app.deiconify()
-            self.app._show_toast("Bildirim alanı kullanılamıyor.", level="warning")
+            self.app._show_toast(
+                tr("Notification area unavailable.", "Bildirim alanı kullanılamıyor."), level="warning"
+            )
 
     def alert(self):
         if self.visible:
@@ -109,7 +120,7 @@ class Tray:
                         0,
                         0,
                         "",
-                        "Bot merkezinde yeni uyarı var.",
+                        tr("New alert in the bot center.", "Bot merkezinde yeni uyarı var."),
                         4500,
                         "PyReader",
                         2,

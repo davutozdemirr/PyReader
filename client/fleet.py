@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 import psutil
+from language import tr
 from telemetry import MB, History
 
 
@@ -48,7 +49,7 @@ def public_row(rec):
     name = (
         Path(rec.display_name).name
         if rec.category == "bot"
-        else ("Modül" if rec.category == "module" else "Python")
+        else (tr("Module", "Modül") if rec.category == "module" else "Python")
     )
     if name.lstrip().startswith(("=", "+", "-", "@")):
         name = "'" + name
@@ -77,7 +78,7 @@ def atomic_save(path, data):
 class Profile:
     script: str
     name: str = ""
-    group: str = "Genel"
+    group: str = tr("General", "Genel")
     python: str = ""
     cwd: str = ""
     cpu: float = 0
@@ -92,7 +93,7 @@ class Profile:
 
     def validate(self, files=True):
         if type(self.restart) is not bool or type(self.recover_stall) is not bool:
-            raise ValueError("Geçersiz otomasyon ayarı.")
+            raise ValueError(tr("Invalid automation setting.", "Geçersiz otomasyon ayarı."))
         if not all(
             isinstance(v, str)
             for v in (
@@ -107,37 +108,63 @@ class Profile:
                 self.stop,
             )
         ):
-            raise ValueError("Geçersiz profil alanı.")
+            raise ValueError(tr("Invalid profile field.", "Geçersiz profil alanı."))
         if any(v and not Path(v).is_absolute() for v in (self.python, self.cwd, self.pulse)):
-            raise ValueError("Dosya ve klasörler için tam yol seçin.")
+            raise ValueError(
+                tr(
+                    "Select absolute paths for files and folders.",
+                    "Dosya ve klasörler için tam yol seçin.",
+                )
+            )
         if not self.name.strip() or len(self.name) > 48:
-            raise ValueError("Bot adı 1–48 karakter olmalı.")
-        if not self.group.strip() or len(self.group) > 32 or self.group == "Tüm gruplar":
-            raise ValueError("1–32 karakterlik bir grup adı yazın.")
+            raise ValueError(
+                tr("Bot names must contain 1–48 characters.", "Bot adı 1–48 karakter olmalı.")
+            )
+        if not self.group.strip() or len(self.group) > 32 or self.group in ("All groups", "Tüm gruplar"):
+            raise ValueError(
+                tr("Enter a group name with 1–32 characters.", "1–32 karakterlik bir grup adı yazın.")
+            )
         if not re.fullmatch(r"[0-9a-f]{24}", self.uid):
-            raise ValueError("Profil kimliği geçersiz.")
+            raise ValueError(tr("Invalid profile ID.", "Profil kimliği geçersiz."))
         if not Path(self.script).is_absolute() or Path(self.script).suffix.lower() not in (".py", ".pyw"):
-            raise ValueError("Bir .py veya .pyw dosyası seçin.")
+            raise ValueError(tr("Select a .py or .pyw file.", "Bir .py veya .pyw dosyası seçin."))
         if files:
             if not Path(self.script).is_file():
-                raise ValueError("Betik bulunamadı.")
+                raise ValueError(tr("Script not found.", "Betik bulunamadı."))
             if self.cwd and not Path(self.cwd).is_dir():
-                raise ValueError("Çalışma klasörü bulunamadı.")
+                raise ValueError(tr("Working directory not found.", "Çalışma klasörü bulunamadı."))
             if self.python and not Path(self.python).is_file():
-                raise ValueError("Yorumlayıcı bulunamadı.")
+                raise ValueError(tr("Interpreter not found.", "Yorumlayıcı bulunamadı."))
         if not 0 <= self.cpu <= 100 or not math.isfinite(self.cpu) or not 0 <= self.ram <= 10**8:
-            raise ValueError("CPU 0–100 arasında, RAM ise pozitif MB veya 0 olmalı.")
+            raise ValueError(
+                tr(
+                    "Use 0–100 for CPU and a positive MB value or 0 for RAM.",
+                    "CPU 0–100 arasında, RAM ise pozitif MB veya 0 olmalı.",
+                )
+            )
         if self.timeout != 0 and not 5 <= self.timeout <= 86400:
-            raise ValueError("Sinyal süresi 5–86400 saniye veya 0 olmalı.")
+            raise ValueError(
+                tr(
+                    "Enter a heartbeat timeout of 5–86400 seconds or 0.",
+                    "Sinyal süresi 5–86400 saniye veya 0 olmalı.",
+                )
+            )
         if self.recover_stall and not (self.restart and self.timeout):
             raise ValueError(
-                "Yanıtsız botu yeniden başlatmak için kurtarmayı açın ve bir sinyal süresi yazın."
+                tr(
+                    "Enable recovery and enter a timeout to restart a stalled bot.",
+                    "Yanıtsız botu yeniden başlatmak için kurtarmayı açın ve bir sinyal süresi yazın.",
+                )
             )
         for value in (self.start, self.stop):
             if value and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
-                raise ValueError("Saatleri 24 saat biçiminde yazın (09:30).")
+                raise ValueError(
+                    tr("Use 24-hour time (09:30).", "Saatleri 24 saat biçiminde yazın (09:30).")
+                )
         if self.stop and self.start == self.stop:
-            raise ValueError("Başlama ve durma saati farklı olmalı.")
+            raise ValueError(
+                tr("Start and stop times must differ.", "Başlama ve durma saati farklı olmalı.")
+            )
 
 
 class Gate:
@@ -187,7 +214,9 @@ class Gate:
         with self.lock:
             pid = self.duplicate(script)
             if pid:
-                raise ValueError(f"Aynı betik zaten çalışıyor (PID {pid}).")
+                raise ValueError(
+                    f"{tr('Script already running (PID ', 'Aynı betik zaten çalışıyor (PID ')}{pid})."
+                )
             proc = callback()
             self.pending[identity(script)] = proc
             return proc
@@ -204,7 +233,7 @@ class Runtime:
 
     was_managed: bool = False
     intentional: bool = False
-    status: str = "Hazır"
+    status: str = tr("Ready", "Hazır")
     lines: deque = field(default_factory=lambda: deque(maxlen=300))
     alarms: dict = field(default_factory=dict)
     last_actions: dict = field(default_factory=dict)
@@ -257,12 +286,15 @@ class Fleet:
             if len({identity(p.script) for p in profiles}) != len(profiles) or len(
                 {p.uid for p in profiles}
             ) != len(profiles):
-                raise ValueError("Birden fazla kayıt")
+                raise ValueError(tr("Multiple entries", "Birden fazla kayıt"))
             self.profiles = {p.uid: p for p in profiles}
             self.live = {p.uid: Runtime() for p in profiles}
             self._publish()
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            self.problem = "Yerel profil dosyası okunamadı. Otomasyon durduruldu. profiles.json dosyasını kontrol edin."
+            self.problem = tr(
+                "Cannot read local profiles. Automation stopped. Check profiles.json.",
+                "Yerel profil dosyası okunamadı. Otomasyon durduruldu. profiles.json dosyasını kontrol edin.",
+            )
             self.note(self.problem, "error")
 
     def _publish(self):
@@ -290,30 +322,39 @@ class Fleet:
         if any(
             identity(x.script) == identity(p.script) and x.uid != p.uid for x in self.profiles.values()
         ):
-            raise ValueError("Bu betik zaten bir profile bağlı.")
+            raise ValueError(
+                tr("This script already has a profile.", "Bu betik zaten bir profile bağlı.")
+            )
         if p.uid in self.profiles and identity(self.profiles[p.uid].script) != identity(p.script):
-            raise ValueError("Farklı bir betik için yeni profil ekleyin.")
+            raise ValueError(
+                tr(
+                    "Add a new profile for a different script.",
+                    "Farklı bir betik için yeni profil ekleyin.",
+                )
+            )
         updated = {**self.profiles, p.uid: p}
         self._write(updated)
         self.profiles = updated
         rt = self.live.setdefault(p.uid, Runtime())
         if not p.restart and rt.next_try:
             rt.next_try = 0
-            rt.status = "Kurtarma kapalı"
+            rt.status = tr("Recovery disabled", "Kurtarma kapalı")
         rt.alarms.clear()
         self._publish()
-        self.note("Profil kaydedildi.", "success")
+        self.note(tr("Profile saved.", "Profil kaydedildi."), "success")
 
     def remove(self, uid):
         if self.live[uid].proc:
-            raise ValueError("Önce bu profili durdurun.")
+            raise ValueError(tr("Stop this profile first.", "Önce bu profili durdurun."))
         updated = {k: p for k, p in self.profiles.items() if k != uid}
         self._write(updated)
         self.profiles = updated
         self.live.pop(uid, None)
         self._publish()
         self.history.clear(uid)
-        self.note("Profil ve kaynak geçmişi kaldırıldı.", "success")
+        self.note(
+            tr("Profile and resource history removed.", "Profil ve kaynak geçmişi kaldırıldı."), "success"
+        )
 
     def note(self, msg, level="info"):
         self.notify("notice", (level, clean(msg)))
@@ -334,7 +375,7 @@ class Fleet:
                     if len(raw) > 1024:
                         while raw and not raw.endswith(b"\n"):
                             raw = stream.readline(4096)
-                        self._line(rt, label, "[Uzun satır gizlendi]")
+                        self._line(rt, label, tr("[Long line hidden]", "[Uzun satır gizlendi]"))
                         continue
                     text = raw.decode("utf8", "replace").rstrip("\n\r")
                     if label == "OUT" and text.strip() == "PYREADER_OK":
@@ -351,9 +392,9 @@ class Fleet:
         p.validate()
         py = p.python or self.interpreter(p.script, False)
         if not py or not os.path.isfile(py):
-            raise ValueError("Python yorumlayıcısı seçin.")
+            raise ValueError(tr("Select a Python interpreter.", "Python yorumlayıcısı seçin."))
         if not re.fullmatch(r"python(?:w)?(?:\d+(?:\.\d+)*)?(?:\.exe)?", Path(py).name.lower()):
-            raise ValueError("Bir Python yorumlayıcısı seçin.")
+            raise ValueError(tr("Choose a Python interpreter.", "Bir Python yorumlayıcısı seçin."))
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUNBUFFERED"] = "1"
@@ -379,18 +420,18 @@ class Fleet:
         rt.stale = rt.intentional = rt.paused = False
         rt.was_managed = True
         rt.external_pid = 0
-        rt.status = "Başlatıldı"
+        rt.status = tr("Started", "Başlatıldı")
         rt.alarms.clear()
-        self._line(rt, "SYS", f"Başlatıldı · PID {proc.pid}")
+        self._line(rt, "SYS", f"{tr('Started · PID ', 'Başlatıldı · PID ')}{proc.pid}")
         for stream, tag in ((proc.stdout, "OUT"), (proc.stderr, "ERR")):
             threading.Thread(target=self._consume, args=(rt, proc, stream, tag), daemon=True).start()
         self._publish()
-        self.note(f"{p.name} başlatıldı.", "success")
+        self.note(f"{p.name}{tr(' started.', ' başlatıldı.')}", "success")
 
     def start(self, uid):
         p, rt = self.profiles[uid], self.live[uid]
         if rt.proc:
-            raise ValueError("Profil zaten çalışıyor.")
+            raise ValueError(tr("Profile already running.", "Profil zaten çalışıyor."))
         rt.next_try = 0
         rt.attempts.clear()
         self._spawn(p, rt)
@@ -403,7 +444,12 @@ class Fleet:
         # Check the handle and birth time before touching any descendants.
         root = psutil.Process(proc.pid)
         if not rt.birth or abs(root.create_time() - rt.birth) > 0.001:
-            raise ValueError("Süreç kimliği değişti. İşlem iptal edildi.")
+            raise ValueError(
+                tr(
+                    "Process identity changed. Action canceled.",
+                    "Süreç kimliği değişti. İşlem iptal edildi.",
+                )
+            )
         children = root.children(recursive=True)
         for child in reversed(children):
             try:
@@ -422,17 +468,27 @@ class Fleet:
             self._terminate(rt)
             rt.proc = None
         elif rt.external_pid:
-            raise ValueError("Dışarıdan başlatılan sürece zamanlayıcı müdahale edemez.")
+            raise ValueError(
+                tr(
+                    "The scheduler cannot control an external process.",
+                    "Dışarıdan başlatılan sürece zamanlayıcı müdahale edemez.",
+                )
+            )
         rt.stale = False
-        rt.status = "Durduruldu"
+        rt.status = tr("Stopped", "Durduruldu")
         rt.alarms.clear()
         self._line(rt, "SYS", rt.status)
         self._publish()
-        self.note(f"{self.profiles[uid].name} durduruldu.")
+        self.note(f"{self.profiles[uid].name}{tr(' stopped.', ' durduruldu.')}")
 
     def restart(self, uid):
         if not self.live[uid].proc:
-            raise ValueError("Yalnızca bu oturumun başlattığı bot yeniden başlatılabilir.")
+            raise ValueError(
+                tr(
+                    "Only bots started by this session can be restarted.",
+                    "Yalnızca bu oturumun başlattığı bot yeniden başlatılabilir.",
+                )
+            )
         self.stop(uid)
         self.start(uid)
 
@@ -464,14 +520,20 @@ class Fleet:
         while rt.attempts and rt.attempts[0] < now - 600:
             rt.attempts.popleft()
         if len(rt.attempts) >= len(self.DELAYS):
-            rt.status = "Deneme sınırı"
-            self.note(f"{p.name} için 10 dakikada 3 deneme sınırına ulaşıldı.", "error")
+            rt.status = tr("Retry limit", "Deneme sınırı")
+            self.note(
+                f"{p.name}{tr(' reached the limit of 3 attempts in 10 minutes.', ' için 10 dakikada 3 deneme sınırına ulaşıldı.')}",
+                "error",
+            )
             return
         delay = self.DELAYS[len(rt.attempts)]
         rt.attempts.append(now)
         rt.next_try = now + delay
-        rt.status = "Yeniden denenecek"
-        self.note(f"{p.name} {delay} saniye sonra yeniden başlatılacak.", "warning")
+        rt.status = tr("Retry pending", "Yeniden denenecek")
+        self.note(
+            f"{p.name} {delay}{tr(' seconds until restart.', ' saniye sonra yeniden başlatılacak.')}",
+            "warning",
+        )
 
     def _check_health(self, p, rt, now):
         if not rt.proc and not rt.external_pid:
@@ -499,21 +561,29 @@ class Fleet:
             except OSError:
                 pass
         if rt.paused:
-            rt.status = "Duraklatıldı"
+            rt.status = tr("Paused", "Duraklatıldı")
             rt.stale = False
             return
         if p.timeout and now - max(rt.started, rt.success) > p.timeout:
             if not rt.stale:
-                self.note(f"{p.name} başarı sinyali gecikti.", "warning")
+                self.note(f"{p.name}{tr(' missed a heartbeat.', ' başarı sinyali gecikti.')}", "warning")
             rt.stale = True
-            rt.status = "Sinyal yok"
+            rt.status = tr("No heartbeat", "Sinyal yok")
             if rt.proc and p.recover_stall and p.restart and rt.success:
                 self._terminate(rt)
                 rt.proc = None
                 self._retry(p, rt, now)
         else:
             rt.stale = False
-            rt.status = "Sağlıklı" if rt.success else ("Sinyal bekliyor" if p.timeout else "Çalışıyor")
+            rt.status = (
+                tr("Healthy", "Sağlıklı")
+                if rt.success
+                else (
+                    tr("Awaiting heartbeat", "Sinyal bekliyor")
+                    if p.timeout
+                    else tr("Running", "Çalışıyor")
+                )
+            )
 
     def _step(self, p, rt, now, local):
         job = due(p, rt, local)
@@ -525,12 +595,21 @@ class Fleet:
             code = rt.proc.poll()
             if code is not None:
                 rt.proc = None
-                rt.status = "Durduruldu" if rt.intentional else "Tamamlandı" if code == 0 else "Çöktü"
-                self._line(rt, "SYS", f"{rt.status} · çıkış kodu {code}")
+                rt.status = (
+                    tr("Stopped", "Durduruldu")
+                    if rt.intentional
+                    else tr("Completed", "Tamamlandı")
+                    if code == 0
+                    else tr("Crashed", "Çöktü")
+                )
+                self._line(rt, "SYS", f"{rt.status}{tr(' · exit code ', ' · çıkış kodu ')}{code}")
                 rt.stale = False
                 rt.alarms.clear()
                 if not rt.intentional and code:
-                    self.note(f"{p.name} beklenmedik şekilde kapandı (kod {code}).", "error")
+                    self.note(
+                        f"{p.name}{tr(' exited unexpectedly (code ', ' beklenmedik şekilde kapandı (kod ')}{code}).",
+                        "error",
+                    )
                     self._retry(p, rt, now)
         if not rt.proc and (job == "start" or (rt.next_try and rt.next_try <= now)):
             rt.next_try = 0
@@ -546,9 +625,9 @@ class Fleet:
                 self._step(p, rt, now, local)
             except (ValueError, OSError, psutil.Error, subprocess.SubprocessError) as exc:
                 rt.next_try = 0
-                if rt.status != "İşlem engellendi":
+                if rt.status != tr("Action blocked", "İşlem engellendi"):
                     self.note(f"{p.name} · {exc}", "error")
-                rt.status = "İşlem engellendi"
+                rt.status = tr("Action blocked", "İşlem engellendi")
         self._publish()
 
     def observe(self, snap):
@@ -566,8 +645,10 @@ class Fleet:
             rows = observed.get(uid, [])
             if not rows:
                 if rt.external_pid:
-                    self.note(f"{p.name} dış süreci kapandı.", "warning")
-                    rt.status = "Sona erdi"
+                    self.note(
+                        f"{p.name}{tr(' external process exited.', ' dış süreci kapandı.')}", "warning"
+                    )
+                    rt.status = tr("Exited", "Sona erdi")
                     rt.external_pid = 0
                     rt.stale = False
                     rt.alarms.clear()
@@ -589,15 +670,22 @@ class Fleet:
             for key, value, cap in (
                 ("CPU", cpu, p.cpu),
                 ("RAM", ram / MB, p.ram),
-                ("Kopya", len(rows), 1),
+                (tr("Duplicate", "Kopya"), len(rows), 1),
             ):
                 steps = rt.alarms.get(key, 0)
                 if cap and value > cap:
                     steps = min(3, steps + 1)
                     if steps == 2:
-                        unit = {"CPU": "%", "RAM": " MB", "Kopya": " süreç"}[key]
-                        self.note(f"{p.name} · {key} sınırı aşıldı ({value:.1f}{unit}).", "warning")
-                elif steps < 2 or not cap or value <= cap * 0.95 or key == "Kopya":
+                        unit = {
+                            "CPU": "%",
+                            "RAM": " MB",
+                            tr("Duplicate", "Kopya"): tr(" processes", " süreç"),
+                        }[key]
+                        self.note(
+                            f"{p.name} · {key}{tr(' limit exceeded (', ' sınırı aşıldı (')}{value:.1f}{unit}).",
+                            "warning",
+                        )
+                elif steps < 2 or not cap or value <= cap * 0.95 or key == tr("Duplicate", "Kopya"):
                     steps = 0
                 rt.alarms[key] = steps
         self._publish()
@@ -606,4 +694,4 @@ class Fleet:
         except (OSError, Exception):
             if not self.failed_history:
                 self.failed_history = True
-                self.note("Kaynak geçmişi yazılamadı.", "warning")
+                self.note(tr("Could not save resource history.", "Kaynak geçmişi yazılamadı."), "warning")

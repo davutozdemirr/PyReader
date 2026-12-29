@@ -4,6 +4,8 @@ import ctypes as ct
 import threading
 from pathlib import Path
 
+from language import tr
+
 _kernel = None
 if hasattr(ct, "WinDLL"):
     _kernel = ct.WinDLL("kernel32")
@@ -63,7 +65,7 @@ class Playback:
         self.lock = threading.Lock()
         self.ctx = lib.open_player()
         if not self.ctx:
-            raise OSError("Çizim belleği ayrılamadı.")
+            raise OSError(tr("Unable to allocate frame buffers.", "Çizim belleği ayrılamadı."))
 
     def update(self, targets, greet=False):
         slots = (Target * 4)()

@@ -224,7 +224,9 @@ class FleetTests(TemporaryCase):
         self.assertFalse(self.fleet.state[self.uid][6])
         self.sample(3, 6, 2)
         self.sample(3, 6, 2)
-        self.assertIn("Kopya", self.fleet.state[self.uid][6])
+        from language import tr
+
+        self.assertIn(tr("Duplicate", "Kopya"), self.fleet.state[self.uid][6])
 
     def test_schedule_has_no_catch_up_or_double_execution(self):
         p = replace(self.profile, start="10:00", stop="18:00")

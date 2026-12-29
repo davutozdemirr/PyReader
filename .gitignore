@@ -1,10 +1,14 @@
-# Public files only. Review new files before adding an exception.
+# Review new files before allowing them here.
 *
 !/.gitattributes
+!/.github/
+!/.github/workflows/
+!/.github/workflows/release.yml
 !/.gitignore
 !/CONTRIBUTING.md
 !/PRIVACY.md
 !/README.md
+!/README.tr.md
 !/SECURITY.md
 !/build.py
 !/client/
@@ -15,6 +19,7 @@
 !/client/art/lz4-LICENSE
 !/client/fleet.py
 !/client/hub.py
+!/client/language.py
 !/client/motion.py
 !/client/playback.py
 !/client/telemetry.py
@@ -23,10 +28,16 @@
 !/docs/
 !/docs/README.en.md
 !/docs/media/
-!/docs/media/dashboard.png
-!/docs/media/history.png
-!/docs/media/profile.png
-!/docs/media/pyreader.gif
+!/docs/media/en/
+!/docs/media/en/dashboard.png
+!/docs/media/en/history.png
+!/docs/media/en/profile.png
+!/docs/media/en/pyreader.gif
+!/docs/media/tr/
+!/docs/media/tr/dashboard.png
+!/docs/media/tr/history.png
+!/docs/media/tr/profile.png
+!/docs/media/tr/pyreader.gif
 !/examples/
 !/examples/pulse_demo.py
 !/frames/
@@ -40,6 +51,7 @@
 !/frames/models.07.part
 !/frames/models.08.part
 !/frames/models.09.part
+!/installer.iss
 !/model.frag
 !/native/
 !/native/player.c
@@ -50,6 +62,7 @@
 !/requirements.txt
 !/tests/
 !/tests/test_core.py
+!/tests/test_language.py
 !/tests/test_playback.py
 !/tools/
 !/tools/benchmark.py

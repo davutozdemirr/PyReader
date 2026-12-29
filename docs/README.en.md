@@ -1,14 +1,27 @@
 <p align="center">
-  <img src="media/pyreader.gif" width="1120" alt="PyReader's animated 3D robot waving above a blue platform">
+  <img src="media/en/pyreader.gif" width="1120" alt="PyReader's animated 3D robot waving above a blue platform">
 </p>
 
-[ Türkçe ](../README.md) · [Privacy](../PRIVACY.md) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md)
+[ Türkçe ](../README.tr.md) · [Privacy](../PRIVACY.md) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md)
 
 # PyReader
 
-**A local Python process and bot manager for Windows.** See the cost of a Python script together with the browsers and Node processes it launches. Check its last successful operation, inspect recent output and compare CPU and memory trends. The desktop interface is in Turkish.
+**A local Python process and bot manager for Windows.** See the cost of a Python script together with the browsers and Node processes it launches. Check its last successful operation, inspect recent output and compare CPU and memory trends. Available in English and Turkish.
 
-![PyReader dashboard showing synthetic process and resource data](media/dashboard.png)
+![PyReader dashboard showing synthetic process and resource data](media/en/dashboard.png)
+
+## Get PyReader
+
+[**Download for Windows x64**](https://github.com/davutozdemirr/PyReader/releases/latest) · [All releases](https://github.com/davutozdemirr/PyReader/releases)
+
+| Choose | How to use it |
+| --- | --- |
+| `PyReader-Setup-4.2.0-x64.exe` | Install for your Windows account with a Start menu shortcut and an optional desktop shortcut. |
+| `PyReader.exe` | Launch directly. Settings and history still use your local Windows profile. |
+
+Both files are unsigned. Compare your download's SHA-256 hash with `SHA256SUMS.txt` on the release page.
+
+**Language** · English is the default. Select **English** or **Türkçe** beside the PyReader logo, quit the app completely and reopen it. Your profiles, group names and bot output stay unchanged. Windows controls the language of system dialogs.
 
 ## Run from source
 
@@ -25,24 +38,26 @@ The build requirements include the Zig compiler. For a Python-only fallback, use
 
 ## Try an offline bot
 
-1. Open **Bot merkezi → Yeni profil**. Pick [pulse_demo.py](../examples/pulse_demo.py) as the script.
-2. Set **Sinyal süresi** to `10` seconds. Leave recovery disabled and the schedule blank.
-3. Select **Kaydet → Başlat**. Open **Konsol** to see the output.
+1. Open **Bot center → New profile**. Pick [pulse_demo.py](../examples/pulse_demo.py) as the script.
+2. Set **Heartbeat timeout** to `10` seconds. Leave recovery disabled and the schedule blank.
+3. Select **Save → Start**. Open **Console** to see the output.
 
 The sample completes ten batches in about twenty seconds. Each successful batch prints `PYREADER_OK` on its own line. The supervisor consumes this line and updates the last success time. For an existing job, send the signal only after the operation succeeds, or point the profile to a file that is updated after successful work.
+
+![English profile editor with example values](media/en/profile.png)
 
 ## Controls
 
 | Interface | What to expect |
 | --- | --- |
 | **CPU + / RAM +** | Each accessible child is counted once under its nearest visible Python ancestor. A tilde marks an estimate. |
-| **Bot merkezi** | Group profiles by project, set daily start and stop times, configure alerts and monitor recent activity. |
-| **Konsol** | Up to 300 lines of in-memory output per managed bot. Pause display or filter for errors. |
-| **Geçmiş** | One local sample per minute, with 1, 6 and 24 hour views. |
-| **Uyarılar** | CPU and RAM alerts after two consecutive samples above the chosen limit. |
-| **Tepsiye al** | Hide the window while the scheduler and enabled monitoring stay active. |
+| **Bot center** | Group profiles by project, set daily start and stop times, configure alerts and monitor recent activity. |
+| **Console** | Up to 300 lines of in-memory output per managed bot. Pause display or filter for errors. |
+| **History** | One local sample per minute, with 1, 6 and 24 hour views. |
+| **Alerts** | CPU and RAM alerts after two consecutive samples above the chosen limit. |
+| **Hide to tray** | Hide the window while the scheduler and enabled monitoring stay active. |
 
-![CPU and memory chart for a fictional bot](media/history.png)
+![CPU and memory chart for a fictional bot](media/en/history.png)
 
 Automatic recovery is off by default. Opting in allows three retries in ten minutes, with delays of 5, 15 and 45 seconds after failures. Recovery from a stalled job also requires at least one successful heartbeat. Only bots started by the current session through the bot center are eligible for automatic control. Avoid enabling a second supervisor for the same script.
 
@@ -50,7 +65,7 @@ Schedules use local time and require PyReader to be running. Turning off automat
 
 ## Rendering and privacy
 
-The [3D scene](../model.frag) is rendered ahead of time. Version 4.1 uses a [native player](../native/player.c) with an independent Windows timer and fixed buffers. The player targets 60 FPS, skips stale frames and sleeps while hidden. The UI and render threads use above-normal scheduling priority. Scan workers request this priority only while sampling. The [fallback player](../client/motion.py) can adapt to 30 FPS.
+The [3D scene](../model.frag) is rendered ahead of time. Version 4.2 uses a [native player](../native/player.c) with an independent Windows timer and fixed buffers. The player targets 60 FPS, skips stale frames and sleeps while hidden. The UI and render threads use above-normal scheduling priority. Scan workers request this priority only while sampling. The [fallback player](../client/motion.py) can adapt to 30 FPS.
 
 Run `.\.venv\Scripts\python.exe tools\benchmark.py --seconds 30` with the robot visible to observe frame delivery under your current load. The tool counts successful drawing calls, reports simultaneous high CPU and memory samples separately and generates no additional stress workload. This is not a monitor refresh rate measurement or a frame rate guarantee.
 

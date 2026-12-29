@@ -48,15 +48,24 @@ frames/models.08.part
 frames/models.09.part
 client/art/PyReader.ico
 client/art/lz4-LICENSE
-docs/media/pyreader.gif
-docs/media/dashboard.png
-docs/media/history.png
-docs/media/profile.png
 docs/README.en.md
 examples/pulse_demo.py
 tests/test_core.py
 tools/check_release.py
 tools/render_banner.py
+.github/workflows/release.yml
+README.tr.md
+tests/test_language.py
+installer.iss
+client/language.py
+docs/media/en/pyreader.gif
+docs/media/tr/pyreader.gif
+docs/media/en/dashboard.png
+docs/media/tr/dashboard.png
+docs/media/en/history.png
+docs/media/tr/history.png
+docs/media/en/profile.png
+docs/media/tr/profile.png
 """.split()
 )
 # Binary changes require a separate visual/content review.
@@ -73,10 +82,14 @@ ART = {
     "frames/models.08.part": "d437aa46eebb292c4e32600b76892ba48ecd507265195963db5a78b919d1c60e",
     "frames/models.09.part": "393ad8f7bba311ac3ef3b7386ea2c57ccea26b36ac42672b119e2f77c2870ebf",
     "client/art/PyReader.ico": "fecb289ca118d8f8dea4cb899dac8d573c6ae87e81ac047dfc656629c99e3a5c",
-    "docs/media/pyreader.gif": "b93fe5d9c15b28c93ebce2b7611fb2c4884261744f4f53bb3f34fa16ba9f070e",
-    "docs/media/dashboard.png": "9af472aef66ea1a06537ff692cb9f33360d975ab188c55da397f8303b32b14d7",
-    "docs/media/history.png": "046835bb4d0c5e949069b856b2a05c081858aad3f63891bcd2893446ea8e2050",
-    "docs/media/profile.png": "b04af233271381dd93ae77b20a002cb28550a02f078fb56b6faa9e42f61838bc",
+    "docs/media/en/pyreader.gif": "07f77a81701872948dcfe1c75e6cb51d61fc4531e2074d3ff7c005d7c95bd307",
+    "docs/media/tr/pyreader.gif": "d8096a082855a5ff275b74f6cb8d4eba13e88ed113c6e0d86483255e8ecb99ac",
+    "docs/media/en/dashboard.png": "fe64b6abcfa0e9d5bdd5d786b3654be6b4057b261830dbdd8cc98cb6f6794e16",
+    "docs/media/tr/dashboard.png": "dc5d2cba618dcfd82e59f9a71f1ad39a5fe2f6d1f6a0264ab1cbf29379807887",
+    "docs/media/en/history.png": "bb8c3c242e904344a8b82e6c8cf1fe444005160943c9f50ab4e820de1d6697c0",
+    "docs/media/tr/history.png": "046835bb4d0c5e949069b856b2a05c081858aad3f63891bcd2893446ea8e2050",
+    "docs/media/en/profile.png": "9d0a32f2cd97dd2196a5bb3f49633c7757082af7941eec1e01a2270c306bf068",
+    "docs/media/tr/profile.png": "b04af233271381dd93ae77b20a002cb28550a02f078fb56b6faa9e42f61838bc",
 }
 RULES = [
     (
