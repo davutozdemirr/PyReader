@@ -138,3 +138,7 @@ PyReader hesap açmayı gerektirmez. Ayarlar ve ölçümler yerel kullanıcı di
 ```
 
 Yayımlamadan önce [dosya denetimini](CONTRIBUTING.md) çalıştırın. Hassas bir sorun için [güvenlik bildirimini](SECURITY.md) izleyin. Üçüncü taraf LZ4 bildirimleri [lisans dosyasında](client/art/lz4-LICENSE) bulunur.
+
+## Lisans
+
+PyReader kodu ve özgün görselleri [MIT lisansı](LICENSE) kapsamındadır. Üçüncü taraf bileşenlerin kendi lisansları geçerlidir.

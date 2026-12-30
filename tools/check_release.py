@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = set(
     """
 .gitattributes
+LICENSE
 SIGNING.md
 tools/package_store.py
 tools/verify_signature.ps1

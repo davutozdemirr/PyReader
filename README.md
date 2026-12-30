@@ -74,3 +74,7 @@ Run `.\.venv\Scripts\python.exe tools\benchmark.py --seconds 30` with the robot 
 Settings and metrics are stored locally in `%LOCALAPPDATA%\PyReader`. Exports omit command lines and full paths but retain script names and process IDs. Review exports and screenshots before sharing. The images in this repository use synthetic data.
 
 Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` to test the core behavior. Check a clean release folder with `py -3.14 tools\check_release.py` or use `--index` to review the Git index. These checks complement manual review.
+
+## License
+
+PyReader code and original artwork are available under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [LZ4 notice](client/art/lz4-LICENSE).
