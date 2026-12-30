@@ -2,7 +2,7 @@
 
 [Download PyReader](https://github.com/davutozdemirr/PyReader/releases/latest) · [Privacy](PRIVACY.md) · [Report a concern](SECURITY.md)
 
-**Status** — The 4.2.1 Windows files are unsigned. This project is preparing to apply for free code signing. Approval and a signing certificate are pending. SHA-256 checksums detect differences between files but do not identify the publisher.
+**Status** — The 4.2.1 Windows files are unsigned. The SignPath Foundation has received our application for free code signing. Approval and a signing certificate are pending. SHA-256 checksums detect differences between files but do not identify the publisher.
 
 ## Responsibilities
 
