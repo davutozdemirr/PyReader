@@ -13,6 +13,8 @@
 
 # PyReader
 
+[Code signing policy](SIGNING.md)
+
 **Windows için yerel Python süreç ve bot yöneticisi.** Bir botun ne kadar bellek kullandığını görmek için Python, Node ve tarayıcı süreçlerini tek tek toplamanız gerekmez. PyReader ilişkili süreçleri aynı satırda toplar. Botun son başarılı işlemini, hatalarını ve kaynak geçmişini bir profilden takip edebilirsiniz.
 
 ![PyReader ana ekranında CPU, RAM, süreçler ve gruplar](docs/media/tr/dashboard.png)

@@ -6,6 +6,8 @@
 
 # PyReader
 
+[Code signing policy](../SIGNING.md)
+
 **A local Python process and bot manager for Windows.** See the cost of a Python script together with the browsers and Node processes it launches. Check its last successful operation, inspect recent output and compare CPU and memory trends. Available in English and Turkish.
 
 ![PyReader dashboard showing synthetic process and resource data](media/en/dashboard.png)

@@ -70,3 +70,6 @@
 !/tools/check_release.py
 !/tools/render_banner.py
 !/version.txt
+!/SIGNING.md
+!/tools/package_store.py
+!/tools/verify_signature.ps1

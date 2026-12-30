@@ -15,7 +15,16 @@ concurrency: pyreader-windows-release
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 20
+    if: github.repository == 'davutozdemirr/PyReader' && github.ref == 'refs/heads/main'
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SIGNING: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+      EXPECTED_SIGNER: ${{ vars.SIGNPATH_SIGNER_SUBJECT }}
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +44,46 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Build Windows app
         run: python build.py
+      - name: Read release metadata
+        id: metadata
+        run: |
+          $version = (Get-Item dist/PyReader.exe).VersionInfo.ProductVersion
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Confirm signing configuration
+        if: env.SIGNING == 'true'
+        run: |
+          if (!$env:EXPECTED_SIGNER) { throw 'Missing trusted certificate subject' }
+      - uses: actions/upload-artifact@v4
+        id: unsigned-app
+        if: env.SIGNING == 'true'
+        with:
+          name: unsigned-app
+          path: dist/PyReader.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Request SignPath approval for app
+        if: env.SIGNING == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG }}
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-app
+      - name: Verify signed app
+        if: env.SIGNING == 'true'
+        run: |
+          $original = @(Get-Item dist/PyReader.exe)
+          if ($original.Count -ne 1) { throw 'Expected one input' }
+          $signed = Join-Path signed-app $original[0].Name
+          & ./tools/verify_signature.ps1 -File $signed
+          Copy-Item -LiteralPath $signed -Destination $original[0].FullName -Force
       - name: Build English and Turkish installer
         run: |
           Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg' -OutFile is.zip
@@ -42,8 +91,39 @@ jobs:
           Expand-Archive is.zip -DestinationPath installer-tools
           & .\installer-tools\tools\ISCC.exe /Q installer.iss
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        id: unsigned-setup
+        if: env.SIGNING == 'true'
+        with:
+          name: unsigned-setup
+          path: dist/PyReader-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Request SignPath approval for setup
+        if: env.SIGNING == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_SETUP_CONFIG }}
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+      - name: Verify signed setup
+        if: env.SIGNING == 'true'
+        run: |
+          $original = @(Get-Item dist/PyReader-Setup-*.exe)
+          if ($original.Count -ne 1) { throw 'Expected one input' }
+          $signed = Join-Path signed-setup $original[0].Name
+          & ./tools/verify_signature.ps1 -File $signed
+          Copy-Item -LiteralPath $signed -Destination $original[0].FullName -Force
+      - name: Install and test the exact release files
+        run: |
           # Exercise setup on the disposable Windows runner before publishing.
-          $setup = (Resolve-Path dist\PyReader-Setup-4.2.1-x64.exe).Path
+          $setup = (Resolve-Path "dist\PyReader-Setup-$env:VERSION-x64.exe").Path
           $install = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT /NORESTART /LANG=en' -WindowStyle Hidden -Wait -PassThru
           if ($install.ExitCode) { throw 'Installer failed' }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\PyReader\PyReader.exe'
@@ -51,21 +131,25 @@ jobs:
           python tests/smoke_windows.py "$app"
           if ($LASTEXITCODE) { throw 'Application failed to launch' }
           Set-Location dist
-          if ((Get-Item PyReader.exe).VersionInfo.ProductVersion -ne '4.2.1') { throw 'Check release version' }
-          Get-FileHash PyReader.exe,PyReader-Setup-4.2.1-x64.exe | ForEach-Object {
+          if ($env:SIGNING -eq 'true') {
+            & ../tools/verify_signature.ps1 -File $app
+            & ../tools/verify_signature.ps1 -File $setup
+          }
+          Get-FileHash PyReader.exe,"PyReader-Setup-$env:VERSION-x64.exe" | ForEach-Object {
             "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
           } | Set-Content SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
+        if: env.SIGNING == 'true'
         with:
           name: windows
           path: |
             dist/PyReader.exe
-            dist/PyReader-Setup-4.2.1-x64.exe
+            dist/PyReader-Setup-*-x64.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 3
   publish:
-    if: github.repository == 'davutozdemirr/PyReader' && github.ref == 'refs/heads/main'
+    if: vars.SIGNPATH_ENABLED == 'true' && github.repository == 'davutozdemirr/PyReader' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -76,16 +160,14 @@ jobs:
           name: windows
       - name: Verify and publish
         env:
+          VERSION: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create v4.2.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "PyReader 4.2.1 · English & Türkçe" \
-            --notes "Windows x64 · Choose PyReader-Setup-4.2.1-x64.exe to install, or PyReader.exe to run directly. English is the default. Change the language in the header and reopen the app. The binaries are unsigned. SHA256SUMS.txt lists both checksums.
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PyReader $VERSION · English & Türkçe" \
+            --notes "Windows x64 · Signed installer and standalone executable.
+          Windows x64 · İmzalı kurulum programı ve taşınabilir uygulama.
 
-          Windows x64 · Kurulum için PyReader-Setup-4.2.1-x64.exe, doğrudan çalıştırmak için PyReader.exe dosyasını indirin. Üst menüden Türkçe seçip uygulamayı yeniden açın. Dosyalar dijital imza içermez. Özetler SHA256SUMS.txt dosyasındadır." \
-            PyReader.exe PyReader-Setup-4.2.1-x64.exe SHA256SUMS.txt
-          # Withdraw the broken installer from the initial 4.2 build.
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v4.2.0" --jq .object.sha)" = "51a8f526cc9b2b4b07e32ee3b252877f35fe3afb" ]; then
-            gh release edit v4.2.0 --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "Withdrawn · use 4.2.1"
-          fi
+          [Code signing policy](https://github.com/davutozdemirr/PyReader/blob/main/SIGNING.md)" \
+            PyReader.exe "PyReader-Setup-$VERSION-x64.exe" SHA256SUMS.txt
