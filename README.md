@@ -14,7 +14,7 @@
 
 ## Get PyReader
 
-[**Download for Windows x64**](https://github.com/davutozdemirr/PyReader/releases/latest) · [All releases](https://github.com/davutozdemirr/PyReader/releases)
+[**Download for Windows x64**](https://github.com/davutozdemirr/PyReader/releases/latest) · [All releases](https://github.com/davutozdemirr/PyReader/releases) · [Microsoft Store](https://apps.microsoft.com/detail/9P8BHX8G1ST7)
 
 | Choose | How to use it |
 | --- | --- |
