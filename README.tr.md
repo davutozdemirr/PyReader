@@ -23,7 +23,7 @@
 
 ## Kurulum
 
-**[Windows x64 için indir](https://github.com/davutozdemirr/PyReader/releases/latest)** · Kurulum için `PyReader-Setup-4.2.1-x64.exe`, doğrudan çalıştırmak için `PyReader.exe` dosyasını seçin. Dosyalar dijital imza içermez. SHA-256 özetleri aynı sürüm sayfasındadır.
+**[Windows x64 için indir](https://github.com/davutozdemirr/PyReader/releases/latest)** · **[Microsoft Store'dan al](https://apps.microsoft.com/detail/9P8BHX8G1ST7)** · Kurulum için `PyReader-Setup-4.2.1-x64.exe`, doğrudan çalıştırmak için `PyReader.exe` dosyasını seçin. Dosyalar dijital imza içermez. SHA-256 özetleri aynı sürüm sayfasındadır.
 
 İlk kurulumda Türkçe seçebilirsiniz. Üst çubuktaki dil menüsünden de **Türkçe** veya **English** seçip uygulamayı tamamen kapatarak yeniden açabilirsiniz. Profilleriniz, grup adlarınız ve botların kendi çıktıları olduğu gibi kalır. Sistem iletişim kutuları Windows dilini kullanabilir.
 
